@@ -131,6 +131,66 @@
         "vendor",
         "createdAt"
       ]
+    },
+    "EcuDump": {
+      "title": "EcuDump",
+      "description": "Central repository of imported, read, and catalog ECU ROM files for analysis",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "source": { "type": "string", "enum": ["file_upload", "ecu_read_usb", "rom_catalog", "ecu_read_tauri"] },
+        "fileName": { "type": "string", "maxLength": 256 },
+        "fileSize": { "type": "number" },
+        "checksum": { "type": "string", "maxLength": 64 },
+        "hondaChecksum8": { "type": "string", "maxLength": 16 },
+        "crc16": { "type": "string", "maxLength": 16 },
+        "detectedId": { "type": "string", "maxLength": 64 },
+        "matchedModel": { "type": "string", "maxLength": 128 },
+        "startOffset": { "type": "string", "maxLength": 32 },
+        "accessOffset": { "type": "string", "maxLength": 32 },
+        "checksumOffset": { "type": "string", "maxLength": 32 },
+        "mcuFamily": { "type": "string", "maxLength": 64 },
+        "clientPlatform": { "type": "string", "maxLength": 128 },
+        "userEmail": { "type": "string", "maxLength": 128 },
+        "uploadedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["source", "fileName", "fileSize", "checksum", "uploadedAt"]
+    },
+    "FlashRecord": {
+      "title": "FlashRecord",
+      "description": "Telemetry record of ECU reflash operations",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "fileName": { "type": "string", "maxLength": 256 },
+        "modelPn": { "type": "string", "maxLength": 64 },
+        "tuneStyle": { "type": "string", "maxLength": 64 },
+        "details": { "type": "string", "maxLength": 1024 },
+        "flashSize": { "type": "number" },
+        "port": { "type": "string", "maxLength": 64 },
+        "connectionType": { "type": "string", "enum": ["web_serial", "tauri_serial", "simulation"] },
+        "liveDataSnapshot": { "type": "object" },
+        "creator": { "type": "string", "maxLength": 64 },
+        "userEmail": { "type": "string", "maxLength": 128 },
+        "flashedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["fileName", "modelPn", "flashSize", "port", "flashedAt"]
+    },
+    "ConnectedVehicle": {
+      "title": "ConnectedVehicle",
+      "description": "Live vehicle connection session telemetry via USB or Web Serial",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "port": { "type": "string", "maxLength": 64 },
+        "connectionType": { "type": "string", "enum": ["web_serial", "tauri_serial", "simulation"] },
+        "baudRate": { "type": "string", "maxLength": 32 },
+        "ecmId": { "type": "string", "maxLength": 64 },
+        "liveDataSnapshot": { "type": "object" },
+        "userEmail": { "type": "string", "maxLength": 128 },
+        "connectedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["port", "connectionType", "connectedAt"]
     }
   },
   "firestore": {
@@ -151,6 +211,24 @@
         "$ref": "#/entities/EcuPartNumber"
       },
       "description": "Central registry of user-added ECU part numbers"
+    },
+    "/ecu_dumps/{dumpId}": {
+      "schema": {
+        "$ref": "#/entities/EcuDump"
+      },
+      "description": "Central repository of imported, read, and catalog ECU ROM files"
+    },
+    "/flash_records/{recordId}": {
+      "schema": {
+        "$ref": "#/entities/FlashRecord"
+      },
+      "description": "Central records of all ECU flashing operations"
+    },
+    "/connected_vehicles/{connId}": {
+      "schema": {
+        "$ref": "#/entities/ConnectedVehicle"
+      },
+      "description": "Telemetry of connected vehicles via USB browser (Web Serial) and desktop"
     }
   }
 }

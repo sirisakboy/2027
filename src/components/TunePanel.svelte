@@ -24,6 +24,7 @@
   import { analyzeBinData } from '../lib/ecu-analyzer'
   import { db, handleFirestoreError, OperationType } from '../lib/firebase'
   import { collection, addDoc } from 'firebase/firestore'
+  import { uploadFlashRecordToFirestore } from '../lib/sync-service'
 
   async function handleFlash() {
     if ($isFlashing) return
@@ -59,10 +60,22 @@
         createdAt: new Date().toISOString()
       }
 
+      // Sync both legacy tuning_logs and detailed flash_records to central Firestore
+      uploadFlashRecordToFirestore({
+        fileName: get(selectedFileName) || 'UNTITLED.bin',
+        modelPn: get(selectedModel) || 'UNKNOWN',
+        tuneStyle: lastResult || 'Custom Tune',
+        details: lastResult || 'Flash ROM',
+        flashSize: bin.length,
+        port: get(comPort),
+        connectionType: isTauriRuntime() ? 'tauri_serial' : 'web_serial',
+        liveData: get(liveData)
+      })
+
       try {
         await addDoc(collection(db, 'tuning_logs'), logData)
         recentTuningLogs.update((prev) => [logData, ...prev].slice(0, 15))
-        logMessage.set(`✅ ${writeMsg} | บันทึกประวัติลงฐานข้อมูลกลางแล้ว`)
+        logMessage.set(`✅ ${writeMsg} | บันทึกประวัติและอัปโหลดข้อมูลลง Firestore เรียบร้อย`)
       } catch (fsErr) {
         try {
           handleFirestoreError(fsErr, OperationType.CREATE, 'tuning_logs')

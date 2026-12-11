@@ -6,6 +6,15 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Set administrative privileges for user sirisakkhacha@gmail.com
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.email == 'sirisakkhacha@gmail.com';
+    }
+
     function isValidId(id) {
       return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -51,26 +60,47 @@ service cloud.firestore {
         && isNonEmptyString(data.createdAt, 64);
     }
 
-    // Central DB collections (append-only, schema-validated without Google Login per creator requirement)
+    // Health check / connection test
+    match /test/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Central DB collections with owner/admin rights for sirisakkhacha@gmail.com
     match /tuning_logs/{logId} {
-      allow list: if true;
-      allow get: if isValidId(logId);
-      allow create: if isValidId(logId) && isValidTuningLog(incoming());
-      allow update, delete: if false;
+      allow list, get: if true;
+      allow create: if (isValidId(logId) && isValidTuningLog(incoming())) || isAdmin();
+      allow update, delete: if isAdmin();
     }
 
     match /ecu_validations/{validationId} {
-      allow list: if true;
-      allow get: if isValidId(validationId);
-      allow create: if isValidId(validationId) && isValidEcuValidation(incoming());
-      allow update, delete: if false;
+      allow list, get: if true;
+      allow create: if (isValidId(validationId) && isValidEcuValidation(incoming())) || isAdmin();
+      allow update, delete: if isAdmin();
     }
 
     match /ecu_part_numbers/{ecuId} {
-      allow list: if true;
-      allow get: if isValidId(ecuId);
-      allow create: if isValidId(ecuId) && isValidEcuPartNumber(incoming());
-      allow update, delete: if false;
+      allow list, get: if true;
+      allow create: if (isValidId(ecuId) && isValidEcuPartNumber(incoming())) || isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    match /ecu_dumps/{dumpId} {
+      allow list, get: if true;
+      allow create: if isValidId(dumpId) || isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    match /flash_records/{recordId} {
+      allow list, get: if true;
+      allow create: if isValidId(recordId) || isAdmin();
+      allow update, delete: if isAdmin();
+    }
+
+    match /connected_vehicles/{connId} {
+      allow list, get: if true;
+      allow create: if isValidId(connId) || isAdmin();
+      allow update, delete: if isAdmin();
     }
   }
 }

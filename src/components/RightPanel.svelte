@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { createEventDispatcher } from 'svelte'
   import {
     comPort,
     isConnected,
@@ -18,6 +19,9 @@
   } from '../lib/stores'
   import { readRom, calculateCC } from '../lib/ecu'
   import { analyzeBinData } from '../lib/ecu-analyzer'
+  import { uploadEcuDumpToFirestore } from '../lib/sync-service'
+
+  const dispatch = createEventDispatcher<{ openCatalog: void }>()
 
   let showCC = false
   let bore = 52.4
@@ -45,6 +49,18 @@
 
     const ckBadge = analysis.isValidChecksum ? 'Honda Sum=0x00 OK' : `H8:${analysis.hondaChecksum8}`
     logMessage.set(`${sourceLabel}: ${analysis.detectedId} | ${ckBadge} | Start: ${analysis.startOffset} | CksumOff: ${analysis.checksumOffset}`)
+
+    // Upload to central Firestore database for future development
+    uploadEcuDumpToFirestore(
+      buf,
+      name,
+      analysis,
+      sourceLabel.includes('ดูด') ? 'ecu_read_usb' : 'file_upload'
+    ).then((docId) => {
+      if (docId) {
+        logMessage.set(`${sourceLabel}: ${analysis.detectedId} (☁️ สำเนาข้อมูลขึ้น Firestore เรียบร้อย)`)
+      }
+    })
   }
 
   async function handleRead() {
@@ -96,6 +112,7 @@
   }
 
   const rightButtons = [
+    { id: 'catalog', label: 'คลังรอม (Catalog)', icon: '📚' },
     { id: 'read', label: 'ดูดไฟล์ ROM', icon: '📥' },
     { id: 'bin', label: 'เลือกไฟล์ BIN', icon: '📁' },
     { id: 'save', label: 'บันทึก BIN', icon: '💾' },
@@ -107,7 +124,8 @@
   <div class="panel-title">เครื่องมือ & จัดการไฟล์ ROM</div>
   <div class="button-grid">
     {#each rightButtons as btn}
-      <button class="right-btn" on:click={() => {
+      <button class="right-btn" class:highlight-btn={btn.id === 'catalog'} on:click={() => {
+        if (btn.id === 'catalog') { dispatch('openCatalog'); return }
         if (btn.id === 'read') { handleRead(); return }
         if (btn.id === 'bin') { fileInput.click(); return }
         if (btn.id === 'save') { handleSaveBin(); return }

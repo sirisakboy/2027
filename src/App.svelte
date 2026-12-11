@@ -5,6 +5,7 @@
   import RightPanel from './components/RightPanel.svelte'
   import TunePanel from './components/TunePanel.svelte'
   import DtcPanel from './components/DtcPanel.svelte'
+  import RomCatalogModal from './components/RomCatalogModal.svelte'
   import {
     comPort,
     isConnected,
@@ -28,12 +29,13 @@
     ecuSettings,
     extraOptions
   } from './lib/stores'
-  import { listPorts, connectEcu, getEcuInfo, resetFlashCount } from './lib/ecu'
+  import { listPorts, connectEcu, getEcuInfo, resetFlashCount, isWebSerialSupported, requestWebSerialPort, isTauriRuntime } from './lib/ecu'
   import { lookupEcuDatabase, validateEcuIdFormat } from './lib/ecu-analyzer'
   import { applyTune, presetForModel } from './lib/tune'
   import type { EcuModel } from './lib/ecu-models'
   import { db, handleFirestoreError, OperationType } from './lib/firebase'
   import { collection, addDoc, getDocs, query, orderBy, limit } from 'firebase/firestore'
+  import { uploadConnectedVehicleToFirestore } from './lib/sync-service'
 
   let ports: Array<{ name: string; type: string }> = []
   let showPorts = false
@@ -322,6 +324,15 @@
       if ($fileSize === 'ไม่มีไฟล์') fileSize.set(`${info.size} (พร้อมอ่าน)`)
       if ($ecmId === '--') ecmId.set(info.id)
       logMessage.set(`✅ ${msg}`)
+
+      // Send telemetry of vehicle connection to central Firestore
+      uploadConnectedVehicleToFirestore({
+        port: get(comPort),
+        connectionType: isWebSerialSupported() ? 'web_serial' : (isTauriRuntime() ? 'tauri_serial' : 'simulation'),
+        baudRate: String(get(ecuSettings).baudRate),
+        ecmId: info.id || get(ecmId),
+        liveData: get(liveData)
+      })
     } catch (e: any) {
       ecuStatus.set('เชื่อมต่อล้มเหลว')
       logMessage.set(`❌ ${e.message}`)
@@ -339,6 +350,7 @@
     <div class="controls"><span>—</span><span>□</span><span>✕</span></div>
   </div>
   <div class="menu-bar">
+    <button class="menu-btn catalog-menu-btn" on:click={() => openModal('catalog')}>📚 คลังไฟล์รอม (ROM Catalog)</button>
     <button class="menu-btn" on:click={() => openModal('add-ecu')}>เพิ่มรหัสกล่อง</button>
     <button class="menu-btn" on:click={() => openModal('reset-ecu')}>รีเซตกล่อง</button>
     <button class="menu-btn" on:click={() => openModal('profile')}>รูปโปร / พินเอาท์</button>
@@ -420,7 +432,7 @@
       {/if}
     </section>
 
-    <RightPanel />
+    <RightPanel on:openCatalog={() => openModal('catalog')} />
   </div>
 
   <div class="status-bar">
@@ -430,6 +442,26 @@
       </div>
       {#if showPorts}
         <div class="port-dropdown" role="listbox">
+          {#if isWebSerialSupported()}
+            <div
+              class="port-item web-serial-item"
+              role="option"
+              tabindex="0"
+              aria-selected={false}
+              on:click={async () => {
+                showPorts = false
+                const newPort = await requestWebSerialPort()
+                if (newPort) {
+                  ports = await listPorts()
+                  comPort.set(newPort)
+                  logMessage.set(`🔌 เชื่อมต่ออุปกรณ์ USB ผ่านเบราว์เซอร์สำเร็จ: ${newPort}`)
+                }
+              }}
+              on:keydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); } }}
+            >
+              ⚡ 🔌 เชื่อมต่อ USB เบราว์เซอร์ (Web Serial)...
+            </div>
+          {/if}
           {#each ports as p}
             <div class="port-item" role="option" tabindex="0" aria-selected={$comPort === p.name} on:click={() => { comPort.set(p.name); showPorts = false }} on:keydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); comPort.set(p.name); showPorts = false } }}>{p.name} - {p.type}</div>
           {/each}
@@ -450,7 +482,13 @@
     </div>
   </div>
 
-  {#if activeModal}
+  {#if activeModal === 'catalog'}
+    <div class="modal-backdrop" role="presentation" on:click={closeModal}>
+      <div class="modal-box catalog-box" role="dialog" aria-modal="true" tabindex="-1" on:click|stopPropagation on:keydown|stopPropagation>
+        <RomCatalogModal onClose={closeModal} />
+      </div>
+    </div>
+  {:else if activeModal}
     <div class="modal-backdrop" role="presentation" on:click={closeModal}>
       <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1" on:click|stopPropagation on:keydown|stopPropagation>
         <div class="modal-header">
@@ -568,8 +606,13 @@
 <style>
 .menu-btn{background:none;border:none;color:#9fb3c8;font-size:11px;cursor:pointer;padding:0;font-family:inherit}
 .menu-btn:hover{color:#00d4ff;text-decoration:underline}
+.catalog-menu-btn{background:linear-gradient(180deg,#0a3a6a,#052040);border:1px solid #00aaff !important;color:#00d4ff !important;padding:2px 8px !important;border-radius:3px;font-weight:600;box-shadow:0 0 8px rgba(0,170,255,.4)}
+.catalog-menu-btn:hover{background:#005a9a;color:#fff !important;box-shadow:0 0 14px rgba(0,212,255,.8);text-decoration:none !important}
 .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.8);display:grid;place-items:center;z-index:1000;backdrop-filter:blur(4px)}
 .modal-box{width:450px;max-width:90vw;background:#001525;border:1px solid #00aaff;border-radius:8px;box-shadow:0 0 30px rgba(0,170,255,.4);display:flex;flex-direction:column;overflow:hidden}
+.modal-box.catalog-box{width:760px;max-width:95vw}
+.web-serial-item{color:#00ffaa !important;font-weight:600;border-bottom:1px solid #005a9a;background:rgba(0,255,170,0.08)}
+.web-serial-item:hover{background:rgba(0,255,170,0.25) !important}
 .modal-header{background:linear-gradient(180deg,#0a3a6a,#052040);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #005a9a}
 .modal-header h3{color:#7ad4ff;font-size:13px;margin:0}
 .close-modal{background:none;border:none;color:#ff5f56;font-size:16px;cursor:pointer;font-weight:700}
