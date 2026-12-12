@@ -1,5 +1,12 @@
-// Native ECU transport bridge. Browser preview intentionally does not pretend
-// to connect or read/write hardware when Tauri is unavailable.
+// ECU transport bridge. Desktop uses Tauri; secure browser sessions use Web Serial.
+import {
+  browserConnectionName,
+  connectBrowserEcu,
+  disconnectBrowserEcu,
+  listAuthorizedBrowserPorts,
+  readBrowserDtc,
+  webSerialAvailability
+} from './web-serial'
 export type ComPort = {
   name: string
   type: string
@@ -14,6 +21,10 @@ export function isTauriRuntime(): boolean {
   return typeof window !== 'undefined' && Boolean((window as any).__TAURI_INTERNALS__ || (window as any).__TAURI__)
 }
 
+export function browserSerialStatus(): { supported: boolean; reason: string } {
+  return webSerialAvailability()
+}
+
 async function tauriInvoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   if (!isTauriRuntime()) {
     throw new Error('การเชื่อมต่อ ECU ต้องใช้แอป Desktop (Tauri) ที่รองรับ K-Line Fast Init; Browser Preview เป็นโหมดดูหน้าจอเท่านั้น')
@@ -23,7 +34,9 @@ async function tauriInvoke<T>(command: string, args?: Record<string, unknown>): 
 }
 
 export async function listPorts(): Promise<ComPort[]> {
-  if (!isTauriRuntime()) return []
+  if (!isTauriRuntime()) {
+    return (await listAuthorizedBrowserPorts()).map((name) => ({ name, type: 'Browser Web Serial', isUsb: true }))
+  }
   const raw = await tauriInvoke<Array<{
     name: string
     portType?: string
@@ -46,44 +59,29 @@ export async function listPorts(): Promise<ComPort[]> {
 }
 
 export async function connectEcu(port: string): Promise<string> {
+  if (!isTauriRuntime()) return connectBrowserEcu()
   return tauriInvoke<string>('connect_ecu', { port })
 }
 
 export async function disconnectEcu(): Promise<string> {
+  if (!isTauriRuntime()) {
+    await disconnectBrowserEcu()
+    return 'ตัดการเชื่อมต่อ Web Serial แล้ว'
+  }
   return tauriInvoke<string>('disconnect_ecu')
 }
 
 export async function getConnectionStatus(): Promise<string | null> {
+  if (!isTauriRuntime()) return browserConnectionName()
   return tauriInvoke<string | null>('get_connection_status')
 }
 
-export interface EcuInfoResponse {
-  port: string
-  status: string
-  id: string
-  size: string
-  checksum: string
+export interface EcuDtcReport {
+  current: string[]
+  past: string[]
 }
 
-export async function getEcuInfo(port: string): Promise<EcuInfoResponse> {
-  return tauriInvoke<EcuInfoResponse>('get_ecu_info', { port })
-}
-
-export function calculateCC(bore: number, stroke: number): number {
-  if (bore <= 0 || stroke <= 0) return 0
-  const radius = bore / 2
-  return Math.PI * radius * radius * stroke / 1000
-}
-
-export async function readRom(port: string, offset = 0, size = 65536): Promise<Uint8Array> {
-  const bytes = await tauriInvoke<number[]>('read_rom', { port, offset, size })
-  return new Uint8Array(bytes)
-}
-
-export async function writeRom(port: string, data: Uint8Array): Promise<string> {
-  return tauriInvoke<string>('write_rom', { port, data: Array.from(data) })
-}
-
-export async function resetFlashCount(port: string): Promise<string> {
-  return tauriInvoke<string>('reset_flash_count', { port })
+export async function readDtcFromEcu(): Promise<EcuDtcReport> {
+  if (!isTauriRuntime()) return readBrowserDtc()
+  return tauriInvoke<EcuDtcReport>('read_dtc')
 }

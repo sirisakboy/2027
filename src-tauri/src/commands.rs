@@ -77,49 +77,9 @@ pub fn get_connection_status(sessions: State<'_, EcuSessionManager>) -> Result<O
     sessions.active_port()
 }
 
+/// Read-only Honda Keihin K-Line diagnostic retrieval for an active,
+/// checksum-verified session. There is intentionally no DTC clear command.
 #[tauri::command]
-pub fn get_ecu_info(port: String, sessions: State<'_, EcuSessionManager>) -> Result<serde_json::Value, String> {
-    let active = sessions
-        .active_port()?
-        .ok_or_else(|| "ยังไม่มี ECU session ที่ตรวจสอบแล้ว".to_string())?;
-    if active != port {
-        return Err(format!("session ปัจจุบันอยู่บน {} ไม่ใช่ {}", active, port));
-    }
-
-    Ok(serde_json::json!({
-        "port": active,
-        "status": "K-Line response verified",
-        "id": "ยังไม่ระบุรุ่น ECU",
-        "size": "unknown",
-        "checksum": "not read"
-    }))
-}
-
-// ROM transfer has not yet been validated against supported ECU families.
-// Fail closed rather than returning incomplete data as a complete ROM image.
-#[tauri::command]
-pub fn read_rom(_port: String, _offset: u32, _size: u32) -> Result<Vec<u8>, String> {
-    Err("ปิดการอ่าน ROM ชั่วคราว: ต้องตรวจสอบโปรโตคอลและขนาดข้อมูลให้ครบก่อนใช้งานจริง".to_string())
-}
-
-// Writing bytes directly to the serial line is not a valid/verified flash
-// protocol. Keep all write entry points disabled until a tested protocol and
-// recovery path exist.
-#[tauri::command]
-pub fn write_rom(_port: String, _data: Vec<u8>) -> Result<String, String> {
-    Err("ปิดการเขียน/แฟลช ECU เพื่อความปลอดภัย: โปรโตคอลและขั้นตอนกู้คืนยังไม่ผ่านการยืนยัน".to_string())
-}
-
-#[tauri::command]
-pub fn calculate_cc(bore: f32, stroke: f32) -> f32 {
-    if bore <= 0.0 || stroke <= 0.0 {
-        return 0.0;
-    }
-    let radius = bore / 2.0;
-    std::f32::consts::PI * radius * radius * stroke / 1000.0
-}
-
-#[tauri::command]
-pub fn reset_flash_count(_port: String) -> Result<String, String> {
-    Err("ปิดการรีเซต ECU ชั่วคราว: ยังไม่มีคำสั่งรีเซตที่ยืนยันกับกล่องจริง".to_string())
+pub fn read_dtc(sessions: State<'_, EcuSessionManager>) -> Result<crate::serial::DtcReport, String> {
+    sessions.read_dtc()
 }

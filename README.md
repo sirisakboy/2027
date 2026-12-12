@@ -4,13 +4,14 @@ Svelte + TypeScript frontend with a Tauri/Rust desktop shell. The repository als
 
 ## Current capabilities and limits
 
-- The browser build is a UI/ROM-file analysis experience; it does not connect to vehicle hardware.
-- The Tauri backend can enumerate serial ports and attempts a read-only Honda K-Line status probe at 10,400 bps. A response is considered connected only when the backend validates its protocol response. Hardware compatibility has not been bench-verified.
-- ECU ROM reading, writing/flashing, reset, DTC read/clear, live telemetry, and raw BIN tuning are disabled until their protocols, model compatibility, recovery paths, map definitions, and checksum rules are verified.
-- The tuning API fails closed and does not alter BIN bytes. Candidate part numbers found in a file name or binary text are labels only, not proof of ECU identity or vehicle compatibility.
-- Catalog files are loaded and analyzed locally. ROM bytes and ROM metadata are not automatically uploaded. Explicit ECU ID validations and custom part-number entries may sync to the configured Firestore project; review `firestore.rules` and the Firebase configuration before deployment.
+- The UI is a local-only workshop screen with no Part Number workflow and no Firebase/Firestore traffic. In a secure browser context, supported desktop Chrome/Edge can use Web Serial to request an explicitly selected USB serial adapter; Tauri desktop can continue to enumerate OS serial ports. No browser session or ECU response is simulated.
+- The Tauri backend and browser Web Serial transport use Honda K-Line 10,400 bps and retain a session only after a status response passes frame-length, response-type, and checksum checks. Browser access requires HTTPS/localhost, a supported desktop browser, a user-approved serial port, and an adapter that supports the requested baud rate and break signal. These checks do not identify the ECU or establish vehicle compatibility; no physical ECU test was performed here.
+- `DTC READ` is wired to the current/past fault-page sequence found in the public `sirisakboy/eculib` source. Responses must pass framing and checksum checks; this implementation is not verified on physical hardware here. Unknown codes remain raw codes with generic text, not guessed P-codes.
+- `DTC CLEAR` is disabled and has no registered backend command. ECU ROM `READ` and paired `.bin`/`.json` `SAVE` are also disabled: the reviewed sources do not provide a verified ROM transfer + ECU ID acquisition procedure for the supported ECU target. The UI does not accept arbitrary BINs as ECU reads and does not fabricate IDs, sizes, offsets, checksums, or profiles.
+- No ECU `WRITE`, `FLASH`, reset, or ROM-write command is exposed by the Tauri invoke API. Calibration/map editing is not in the current workflow.
+- `remap-core` at commit `0b1e7e9` identifies itself as a research/reference bundle: its diagnostics are offline/unverified, its vehicle profiles are candidates, and it reports no profile vehicle-tested. No offsets or protocols from that bundle are treated as proven live ECU support.
 - `ROM_SOURCE_EVIDENCE.json` records comparison evidence from `sirisakboy/file` at commit `651b64ec71415ffcabf10bb5663a33b2870ab339`. It is repository evidence only, not OEM certification or a compatibility guarantee.
-- `flutter_app/` is a UI-only prototype. It has no serial/K-Line backend; connection, ROM read/write, flash, tuning, DTC, and telemetry are unavailable. It no longer generates pretend ROMs or simulated ECU success.
+- `flutter_app/` remains a separate UI-only prototype with no serial/K-Line backend. It does not present a flash action or simulated ECU success.
 
 ## Development
 

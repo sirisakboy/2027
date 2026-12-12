@@ -59,4 +59,25 @@ for (const id of ['w110i_kww_stock', 'w125i_whale_stock']) {
   assert.notEqual(item?.availability, 'blocked', `${id} is available for local analysis`)
 }
 
-console.log('Safety guard tests passed: tuning is inert, partial identities do not infer offsets, and blocked ROMs cannot be fetched.')
+const appSource = await readFile(path.join(root, 'src/App.svelte'), 'utf8')
+const commandSource = await readFile(path.join(root, 'src-tauri/src/commands.rs'), 'utf8')
+const handlerSource = await readFile(path.join(root, 'src-tauri/src/main.rs'), 'utf8')
+const dtcPanelSource = await readFile(path.join(root, 'src/components/DtcPanel.svelte'), 'utf8')
+const serialSource = await readFile(path.join(root, 'src-tauri/src/serial.rs'), 'utf8')
+const webSerialSource = await readFile(path.join(root, 'src/lib/web-serial.ts'), 'utf8')
+
+assert.match(appSource, /READ · อ่านจาก ECU[\s\S]*?disabled/)
+assert.match(appSource, /SAVE · บันทึก \.bin \+ \.json[\s\S]*?disabled/)
+assert.doesNotMatch(appSource, /firebase|firestore|upload/i, 'ECU artifacts must remain local until an upload backend is approved')
+assert.doesNotMatch(commandSource, /pub fn (read_rom|write_rom|reset_flash_count|clear_dtc)/)
+assert.doesNotMatch(handlerSource, /commands::(read_rom|write_rom|reset_flash_count|clear_dtc)/)
+assert.match(dtcPanelSource, /class="dtc-btn danger" disabled/)
+assert.match(serialSource, /fault_request\(service == 0x73, page\)/)
+assert.doesNotMatch(serialSource, /0x60|clear_dtc/i, 'no DTC-clear request is issued by the serial backend')
+assert.match(webSerialSource, /window\.isSecureContext/, 'Web Serial must require a secure context')
+assert.match(webSerialSource, /api\.requestPort\(\)/, 'browser port access must use the explicit browser chooser')
+assert.match(webSerialSource, /baudRate: 10400/)
+assert.match(webSerialSource, /setSignals\(\{ break: true \}\)/)
+assert.doesNotMatch(webSerialSource, /0x60|clearDtc|clear_dtc|writeRom|write_rom/i, 'browser path must not expose destructive commands')
+
+console.log('Safety guard tests passed: tuning inert; unverified ROM read/save disabled; local-only; writes/reset/DTC-clear absent; DTC reads response/checksum gated; browser serial requires secure context and explicit USB permission.')

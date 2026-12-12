@@ -7,7 +7,7 @@ Automatically discover available serial endpoints and make it easy to establish 
 ## Connection flow
 
 1. **Discover** — Desktop/Tauri queries the OS for real serial ports every 2.5 seconds. The UI displays port name, transport type, and USB VID/PID/manufacturer/product when available. If exactly one port is found it is selected, but not opened or probed.
-2. **User confirms endpoint** — The user chooses a listed port and presses Connect. Browser Preview has no hardware fallback or synthetic ports. Web Serial is not supported.
+2. **User confirms endpoint** — Tauri users choose an OS-enumerated port. Secure browser users press the Web Serial button and choose the device in the browser-owned permission picker; the site never scans or opens an unapproved port. Browser access requires HTTPS/localhost and a supported desktop browser.
 3. **Open + initialize** — Native backend opens only the selected port using Keihin Honda K-Line 10,400 bps, 8-N-1. Wake is TX LOW for 70 ms, release HIGH for 130 ms.
 4. **Read-only verification** — Backend sends exactly `[72 05 71 00 18]`. The final byte is calculated as `(0x100 - (sum % 256)) % 256`. A session is accepted only when a response frame with the expected response type passes checksum validation. No unlock, reset, ROM read, or write is sent during connection.
 5. **Hold session** — A Tauri-managed `EcuSessionManager` keeps the verified serial handle open. A backend watchdog checks for removed endpoints approximately every 200 ms and drops the session on the next successful enumeration that observes removal; UI status is reconciled every second. The user can also disconnect explicitly.
@@ -21,17 +21,18 @@ Failure at discovery or verification returns to `Disconnected` with a visible re
 
 ## Safety and current limits
 
-- This first implementation covers **Honda Keihin K-Line at 10,400 bps only**. CAN/Shindengen, Web Serial Fast Init, and adapter-specific electrical validation are not implemented.
-- A K-Line response verifies only that a response passed this probe; it does **not** identify the ECU model or prove vehicle compatibility.
-- ROM read, flash/write, reset, and DTC controls are disabled with the message “ยังไม่รองรับ เพื่อป้องกันกล่องพัง” until their protocols and recovery procedure are validated on appropriate bench hardware.
-- Live telemetry is not implemented; no fabricated ECU readings are shown.
-- Browser Preview has no synthetic serial ports, connection success, or ECU identity. Web Serial is unsupported.
-- No cloud connection telemetry is sent as part of Connect.
+- The current transport is **Honda Keihin K-Line at 10,400 bps only**. Tauri and browser paths attempt Fast Init via a serial break signal; browser access depends on Web Serial support in the browser and adapter. CAN/Shindengen and adapter-specific electrical validation are not implemented.
+- A K-Line response verifies only that a response passed the status probe; it does **not** identify the ECU model or prove vehicle compatibility.
+- The DTC READ path uses current/past page requests documented in public `sirisakboy/eculib`; it is response-type/length/checksum gated but has not been tested against a physical ECU in this environment. Treat it as an unverified hardware implementation pending a supported ECU bench test.
+- DTC CLEAR is disabled and has no backend command. ROM READ and paired local SAVE are disabled because no verified ECU ID + ROM transfer procedure for the target is available in the reviewed sources. The UI does not accept a local BIN as proof of an ECU read.
+- ECU WRITE/FLASH/reset commands and UI actions are removed. Live telemetry is not implemented; no fabricated ECU readings are shown.
+- Browser Web Serial uses only a port explicitly selected through the browser permission picker. No connection/ECU identity is fabricated; browser hardware access still requires physical validation.
+- The UI does not upload ECU data to a server. A local `.bin` + `.json` pair is not created until a genuine backend ROM read can supply the ECU ID and complete image.
 
 ## Next validation steps
 
 1. Compile and test the Rust/Tauri backend on supported desktop targets.
 2. Test discovery with no device, multiple unrelated serial devices, supported K-Line adapters, permission denial, disconnect/replug, and repeated connect/disconnect cycles.
-3. Validate the Fast Init and T0 response against a known-good bench ECU and capture expected frames for each supported ECU family.
-4. Only after those tests, design ECU identification and a separate read-only ROM acquisition flow with exact expected lengths/checksums.
-5. Do not enable writing until protocol review and a tested recovery path are documented.
+3. Validate Fast Init, T0, and the eculib DTC request/response framing against a known-good bench ECU, including no-fault, multiple-page, malformed-frame, and disconnect cases.
+4. Obtain a tested ROM-read and ECU-ID procedure for an exact ECU family, including complete-image length, address/offset semantics, and checksum test vectors. Then implement a local-only read artifact pair with provenance bound to the backend session.
+5. Keep DTC CLEAR disabled until a supported ECU-family clear procedure and post-clear re-read behavior are verified on the bench. Do not add any WRITE/FLASH path.

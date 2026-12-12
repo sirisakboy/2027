@@ -19,11 +19,7 @@ fn main() {
             commands::connect_ecu,
             commands::disconnect_ecu,
             commands::get_connection_status,
-            commands::read_rom,
-            commands::write_rom,
-            commands::calculate_cc,
-            commands::get_ecu_info,
-            commands::reset_flash_count
+            commands::read_dtc
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
