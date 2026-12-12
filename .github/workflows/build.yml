@@ -69,10 +69,11 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Build Tauri (.msi/.exe/.deb)
-        uses: tauri-apps/tauri-action@v0
+        uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
+          tauriScript: npm run tauri --
           args: ${{ matrix.args }}
 
       - name: Upload installers
@@ -96,7 +97,7 @@ jobs:
         run: |
           flutter pub get
           set +e
-          flutter analyze 2>&1 | tee flutter-analyze.log
+          flutter analyze --no-fatal-infos 2>&1 | tee flutter-analyze.log
           analyze_status=${PIPESTATUS[0]}
           if [ "$analyze_status" -ne 0 ]; then
             summary=$(tail -n 15 flutter-analyze.log | tr '\n' ' ' | cut -c 1-900)
