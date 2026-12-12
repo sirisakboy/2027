@@ -1,113 +1,58 @@
-# REMAP V.5 - Cross-Platform Edition
+# REMAP V.5
 
-> โปรแกรมจูนกล่องมอเตอร์ไซค์ Honda แบบ Build ได้ทุกแพลตฟอร์ม (Svelte Web + Tauri + Flutter Mobile/Desktop)
-> **Status:** Day 2 - Flutter App Complete ✅ - 50% Complete
+Svelte + TypeScript frontend with a Tauri/Rust desktop shell. The repository also contains a separate Flutter UI prototype.
 
-## 📊 สถานะปัจจุบัน (อัพเดท 18 พ.ย. 2026)
+## Current capabilities and limits
 
-| ส่วน | สถานะ | รายละเอียด |
-|------|--------|------------|
-| **Frontend UI (Svelte)** | ✅ 100% | Svelte + Vite, pixel-perfect เหมือนต้นฉบับ, responsive |
-| **Flutter App** | ✅ 100% | Flutter Linux/Desktop/Mobile client ครบทุกหน้า (Dashboard, Tune, DTC, Top/Left/Right panels) |
-| **COM Port** | ✅ 100% | Selector dropdown, COM75/COM3/ttyUSB0, connect/disconnect mock |
-| **BIN Handling** | ✅ 100% | Read 64KB mock, checksum, save file, file dialog |
-| **Flash** | ✅ 100% | Progress 0-100% animation, ห้ามปิดกุญแจ warning |
-| **21 ปุ่ม** | ✅ 100% | ทุกปุ่มกดได้ + Notification / Log |
-| **Rust Backend** | 🟡 60% | โครง 7 commands เสร็จ, รอ implement K-Line จริง |
-| **Build Pipeline** | 🟡 60% | build.yml พร้อม |
-| **Hardware** | ⏳ 0% | รอกล่อง ECU ทดสอบ |
-| **รวม** | **50%** | **Day 1 & Day 2 สำเร็จตามเป้า** |
+- The browser build is a UI/ROM-file analysis experience; it does not connect to vehicle hardware.
+- The Tauri backend can enumerate serial ports and attempts a read-only Honda K-Line status probe at 10,400 bps. A response is considered connected only when the backend validates its protocol response. Hardware compatibility has not been bench-verified.
+- ECU ROM reading, writing/flashing, reset, DTC read/clear, live telemetry, and raw BIN tuning are disabled until their protocols, model compatibility, recovery paths, map definitions, and checksum rules are verified.
+- The tuning API fails closed and does not alter BIN bytes. Candidate part numbers found in a file name or binary text are labels only, not proof of ECU identity or vehicle compatibility.
+- Catalog files are loaded and analyzed locally. ROM bytes and ROM metadata are not automatically uploaded. Explicit ECU ID validations and custom part-number entries may sync to the configured Firestore project; review `firestore.rules` and the Firebase configuration before deployment.
+- `ROM_SOURCE_EVIDENCE.json` records comparison evidence from `sirisakboy/file` at commit `651b64ec71415ffcabf10bb5663a33b2870ab339`. It is repository evidence only, not OEM certification or a compatibility guarantee.
+- `flutter_app/` is a UI-only prototype. It has no serial/K-Line backend; connection, ROM read/write, flash, tuning, DTC, and telemetry are unavailable. It no longer generates pretend ROMs or simulated ECU success.
 
-### ✅ ทำเสร็จแล้ว (Day 1 & Day 2)
-- [x] Web UI Svelte + Vite + TypeScript (port 1420)
-- [x] Flutter Cross-Platform App (`flutter_app/`) พร้อม Provider state management และ Unit/Widget tests ผ่าน 100%
-- [x] Tauri scaffold (Cargo.toml, tauri.conf.json)
-- [x] Serial auto-detect mock, BIN reader/writer, Flash progress bar
-- [x] GitHub Actions build.yml
-
-### 🟡 โครงเสร็จ รอทำจริง
-- [~] Rust commands (list_ports, connect_ecu, read_rom, write_rom)
-- [~] Tauri config + build pipeline
-- [~] K-Line protocol structure
-
-### ⏳ ยังไม่ได้ทำ (Day 2-10)
-- [ ] K-Line fast init จริง
-- [ ] อ่าน ROM จริงผ่าน serial
-- [ ] GAUGE live graph
-- [ ] BIN hex viewer
-- [ ] CC Calculator จริง
-- [ ] Build .exe/.dmg/.deb
-
-## 🚀 Quick Start - รันโปรแกรมที่ทำเสร็จแล้ว
+## Development
 
 ```bash
-# 1. รันเวอร์ชั่นใหม่ Svelte (แนะนำ)
-cd /home/user/remap-v5
-npx vite --port 1420 --host 0.0.0.0
-# เปิด http://localhost:1420
-
-# 2. รันเวอร์ชั่นเก่า static HTML
-cd /home/user
-python3 -m http.server 8000
-# เปิด http://localhost:8000
+npm install
+npm run dev
 ```
 
-### วิธีเล่น:
-1. กด `: COM75 ▲` → เลือก COM Port
-2. กด **🔌 เชื่อมต่อ** → รอ 1.2วิ จะเขียว
-3. กด **📥 ดูดไฟล์ ROM** → รอ 2วิ ได้ไฟล์ 64KB
-4. กด **⚡ เริ่มแฟลช** → ดู progress 0-100%
-5. กด **💾 ชื่อไฟล์** → ดาวน์โหลด .bin
+The Vite dev server uses port `1420`. Hardware access requires the native Tauri desktop application, not the browser preview.
 
-## 🏗️ สถาปัตยกรรม
+## Verification
 
-```
-Frontend (Svelte) [✅100%] --IPC Mock--> Backend (Rust) [🟡60%] --Serial [⏳0%]--> Honda ECU
-```
-
-ดูแผนเต็ม: [`../REMAP_V5_PLAN.md`](../REMAP_V5_PLAN.md) และ [`DAILY_LOG.md`](./DAILY_LOG.md)
-
-## 📁 โครงสร้าง
-
-```
-remap-v5/
-├── src/ [✅]
-│   ├── components/ [✅] - TopBanner, LeftPanel, RightPanel
-│   ├── lib/ [✅] - ecu.ts (mock), stores.ts
-│   └── App.svelte [✅]
-├── src-tauri/ [✅ scaffold]
-│   ├── src/ [✅]
-│   │   ├── commands.rs [✅ 7 commands]
-│   │   ├── serial.rs [✅ โครง]
-│   │   ├── ecu/ [✅ โครง]
-│   │   └── bin/ [✅]
-│   └── tauri.conf.json [✅]
-├── .github/workflows/build.yml [✅]
-├── DAILY_LOG.md [✅]
-└── README.md [✅ อัพเดทแล้ว]
-```
-
-## 🔌 Hardware ที่รองรับ (แผน)
-
-- **COM Port:** COM1-COM99 auto-detect [✅ mock ทำแล้ว]
-- **Protocol:** K-Line 10400, CAN 500k [⏳]
-- **Adapter:** FTDI, CH340, ELM327 [⏳]
-
-## 📦 Build อัตโนมัติ
-
-ทุกครั้งที่ `git push` จะ build 3 OS อัตโนมัติ
-
-## 👨‍💻 สำหรับ sirisakboy
-
-บัญชีล็อคแต่ push/pull ได้ → ใช้:
 ```bash
-export GITHUB_TOKEN=...
-git push https://sirisakboy:$GITHUB_TOKEN@github.com/sirisakboy/remap-v5.git main
+npm run lint
+npm run build
+npm run audit:roms
 ```
 
----
+Use `npm run audit:roms:write` to regenerate `ROM_FILE_AUDIT.csv`. The audit checks catalog paths, missing files, declared sizes, known source hashes, associated XDF hashes, and duplicate catalog paths/content. Entries without source hashes are explicitly reported as size-only, not source-verified.
 
-**Version:** 5.0.7.1  
-**Day 1:** 20 ก.ย. 2026 - 30 min exercise ✅  
-**Progress:** 35% Overall, Frontend 100%  
-**Next:** Day 2 - GAUGE realtime + BIN Viewer + CC Calculator
+For the native backend, run `cargo test --manifest-path src-tauri/Cargo.toml` in an environment with Rust, Tauri system dependencies, and the platform toolchain installed. A successful software build does not establish ECU hardware compatibility; bench testing is still required.
+
+Flutter checks, when Flutter is installed:
+
+```bash
+cd flutter_app
+flutter pub get
+flutter analyze
+flutter test
+```
+
+## ROM audit summary
+
+- KWW stock and KYZ-T03 stock BIN files match their recorded SHA-256 values in the comparison catalog; each is 48 KiB.
+- The KYZ-T03 XDF file also matches the recorded comparison hash. This does not certify an OEM source or prove a tune is compatible.
+- K73-M41 remains blocked because no exact Part Number match was found. K73-T32 is not substituted for it.
+- The KYZ-T03 modified candidate is 64 KiB versus the 48 KiB stock/XDF evidence and remains blocked pending source and compatibility verification.
+
+## Repository map
+
+- `src/` — Svelte UI, analysis utilities, ROM catalog, and fail-closed tuning interface.
+- `src-tauri/` — Rust/Tauri shell, serial session code, protocol helpers, and guarded commands.
+- `flutter_app/` — separate UI-only Flutter prototype.
+- `ROM_SOURCE_EVIDENCE.json`, `ROM_FILE_AUDIT.csv` — ROM comparison notes and generated audit manifest.
+- `ECU_AUTO_CONNECT_DESIGN.md` — design notes and remaining verification requirements.

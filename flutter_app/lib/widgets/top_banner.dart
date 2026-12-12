@@ -53,10 +53,11 @@ class TopBanner extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const Text('เลือกโมเดล ECU: ', style: TextStyle(color: Color(0xFF7ad4ff), fontSize: 11)),
+                  const Text('โปรไฟล์อ้างอิง (ไม่ใช่การตรวจพบ ECU): ', style: TextStyle(color: Color(0xFF7ad4ff), fontSize: 11)),
                   const SizedBox(width: 4),
                   DropdownButton<String>(
-                    value: state.selectedModelPn,
+                    value: state.selectedModelPn.isEmpty ? null : state.selectedModelPn,
+                    hint: const Text('เลือกอ้างอิง', style: TextStyle(color: Color(0xFF7a9ab8), fontSize: 11)),
                     dropdownColor: const Color(0xFF0a1a2f),
                     style: const TextStyle(color: Colors.white, fontSize: 11),
                     underline: const SizedBox(),
@@ -77,49 +78,23 @@ class TopBanner extends StatelessWidget {
             ),
             const SizedBox(width: 12),
 
-            // COM Port Selector
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               decoration: BoxDecoration(
-                color: const Color(0xFF05101f),
-                border: Border.all(color: const Color(0xFF1a3a5a)),
+                color: const Color(0xFF1a1010),
+                border: Border.all(color: const Color(0xFF725b15)),
                 borderRadius: BorderRadius.circular(4),
               ),
-              child: Row(
-                children: [
-                  const Text('COM: ', style: TextStyle(color: Color(0xFF7ad4ff), fontSize: 11)),
-                  DropdownButton<String>(
-                    value: state.comPort,
-                    dropdownColor: const Color(0xFF0a1a2f),
-                    style: const TextStyle(color: Colors.white, fontSize: 11),
-                    underline: const SizedBox(),
-                    items: ['/dev/ttyUSB0', '/dev/ttyACM0', 'COM75', 'COM3'].map((port) {
-                      return DropdownMenuItem(value: port, child: Text(port, style: const TextStyle(color: Colors.white, fontSize: 11)));
-                    }).toList(),
-                    onChanged: (p) => p != null ? state.setComPort(p) : null,
-                  ),
-                ],
+              child: const Text(
+                'ECU: ยังไม่เชื่อมต่อ · ไม่มี serial backend',
+                style: TextStyle(color: Color(0xFFfacc15), fontSize: 11),
               ),
             ),
             const SizedBox(width: 8),
-
-            // Connect / Disconnect Button
             ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: state.isConnected ? const Color(0xFFff3333) : const Color(0xFF0088cc),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-              ),
-              onPressed: () {
-                if (state.isConnected) {
-                  state.disconnectEcu();
-                } else {
-                  state.connectEcu();
-                }
-              },
-              icon: Icon(state.isConnected ? Icons.power_off : Icons.power, size: 14),
-              label: Text(state.isConnected ? 'ตัดการเชื่อมต่อ' : 'เชื่อมต่อ ECU'),
+              onPressed: null,
+              icon: const Icon(Icons.lock, size: 14),
+              label: const Text('เชื่อมต่อยังไม่รองรับ'),
             ),
           ],
         ),

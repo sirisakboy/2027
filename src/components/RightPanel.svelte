@@ -1,14 +1,11 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte'
   import {
-    comPort,
-    isConnected,
     selectedBin,
     selectedFileName,
     fileSize,
     ecmId,
     logMessage,
-    selectedModel,
     startOffset,
     accessOffset,
     checksumOffset,
@@ -17,9 +14,8 @@
     recommendedBinName,
     customEcuModels
   } from '../lib/stores'
-  import { readRom, calculateCC } from '../lib/ecu'
+  import { calculateCC } from '../lib/ecu'
   import { analyzeBinData } from '../lib/ecu-analyzer'
-  import { uploadEcuDumpToFirestore } from '../lib/sync-service'
 
   const dispatch = createEventDispatcher<{ openCatalog: void }>()
 
@@ -37,10 +33,7 @@
     selectedFileName.set(name)
     recommendedBinName.set(name)
     fileSize.set(`${(buf.length / 1024).toFixed(0)}KB (${buf.length} bytes)`)
-    ecmId.set(analysis.matchedModel ? `${analysis.matchedModel.model} (${analysis.matchedModel.pn})` : analysis.detectedId)
-    if (analysis.matchedModel) {
-      selectedModel.set(analysis.matchedModel.pn)
-    }
+    ecmId.set(analysis.detectedId)
     startOffset.set(analysis.startOffset)
     accessOffset.set(analysis.accessOffset)
     checksumOffset.set(analysis.checksumOffset)
@@ -50,31 +43,6 @@
     const ckBadge = analysis.isValidChecksum ? 'Honda Sum=0x00 OK' : `H8:${analysis.hondaChecksum8}`
     logMessage.set(`${sourceLabel}: ${analysis.detectedId} | ${ckBadge} | Start: ${analysis.startOffset} | CksumOff: ${analysis.checksumOffset}`)
 
-    // Upload to central Firestore database for future development
-    uploadEcuDumpToFirestore(
-      buf,
-      name,
-      analysis,
-      sourceLabel.includes('ดูด') ? 'ecu_read_usb' : 'file_upload'
-    ).then((docId) => {
-      if (docId) {
-        logMessage.set(`${sourceLabel}: ${analysis.detectedId} (☁️ สำเนาข้อมูลขึ้น Firestore เรียบร้อย)`)
-      }
-    })
-  }
-
-  async function handleRead() {
-    if (!$isConnected) {
-      logMessage.set('⚠️ กรุณาเชื่อมต่อ ECU ก่อนดูดไฟล์ ROM')
-      return
-    }
-    logMessage.set('📥 กำลังดูดไฟล์ ROM (64KB)...')
-    try {
-      const data = await readRom($comPort, 0, 65536)
-      applyAnalysis(data, 'KEIHIN-64KB.bin', '✅ ดูดไฟล์สำเร็จ')
-    } catch (e: any) {
-      logMessage.set(`❌ ดูดไฟล์ ROM ไม่สำเร็จ: ${e?.message ?? e}`)
-    }
   }
 
   function handleFileSelect(e: Event) {
@@ -105,15 +73,15 @@
     const a = document.createElement('a')
     const baseName = $selectedFileName.replace(/\.bin$/i, '') || 'ECU_ROM'
     a.href = url
-    a.download = `${baseName}_TUNED.bin`
+    a.download = `${baseName}_COPY.bin`
     a.click()
     URL.revokeObjectURL(url)
-    logMessage.set(`💾 บันทึกและดาวน์โหลดไฟล์ ${baseName}_TUNED.bin สำเร็จ!`)
+    logMessage.set(`💾 บันทึกสำเนาไฟล์ ${baseName}_COPY.bin ลงเครื่องแล้ว`)
   }
 
   const rightButtons = [
     { id: 'catalog', label: 'คลังรอม (Catalog)', icon: '📚' },
-    { id: 'read', label: 'ดูดไฟล์ ROM', icon: '📥' },
+    { id: 'read', label: 'อ่าน ROM (ยังไม่รองรับ)', icon: '📥' },
     { id: 'bin', label: 'เลือกไฟล์ BIN', icon: '📁' },
     { id: 'save', label: 'บันทึก BIN', icon: '💾' },
     { id: 'cccalc', label: 'คำนวณ CC', icon: '🧮' },
@@ -124,9 +92,8 @@
   <div class="panel-title">เครื่องมือ & จัดการไฟล์ ROM</div>
   <div class="button-grid">
     {#each rightButtons as btn}
-      <button class="right-btn" class:highlight-btn={btn.id === 'catalog'} on:click={() => {
+      <button class="right-btn" class:highlight-btn={btn.id === 'catalog'} disabled={btn.id === 'read'} title={btn.id === 'read' ? 'ยังไม่รองรับ เพื่อป้องกันกล่องพัง' : ''} on:click={() => {
         if (btn.id === 'catalog') { dispatch('openCatalog'); return }
-        if (btn.id === 'read') { handleRead(); return }
         if (btn.id === 'bin') { fileInput.click(); return }
         if (btn.id === 'save') { handleSaveBin(); return }
         if (btn.id === 'cccalc') { showCC = !showCC; return }
@@ -136,6 +103,7 @@
       </button>
     {/each}
   </div>
+  <div class="hardware-unsupported">อ่าน/เขียน ROM และแฟลชจาก ECU ยังไม่รองรับ · ไฟล์ BIN อยู่ในเครื่องและไม่อัปโหลดอัตโนมัติ</div>
   <input type="file" accept=".bin" bind:this={fileInput} on:change={handleFileSelect} style="display:none" />
 
   <div class="rom-info-card">
@@ -154,7 +122,7 @@
         {$binChecksum}
       </b>
     </div>
-    <div class="meta-row"><span>ECU Model:</span> <b class="val">{$ecmId}</b></div>
+    <div class="meta-row"><span>ECU / BIN candidate:</span> <b class="val">{$ecmId}</b></div>
   </div>
 
   {#if showCC}
@@ -204,10 +172,12 @@
     cursor: pointer;
     transition: all 0.2s;
   }
-  .right-btn:hover {
+  .right-btn:hover:not(:disabled) {
     background: #005a9a;
     box-shadow: 0 0 8px rgba(0, 170, 255, 0.4);
   }
+  .right-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .hardware-unsupported { margin-top: 6px; padding: 6px; border: 1px solid #725b15; border-radius: 4px; background: rgba(250, 204, 21, 0.07); color: #facc15; font-size: 9px; line-height: 1.4; }
   .icon { font-size: 11px; }
   .rom-info-card {
     margin-top: 8px;

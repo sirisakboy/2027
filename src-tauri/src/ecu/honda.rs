@@ -87,10 +87,10 @@ pub fn dtc_description(code: &str) -> Option<&'static str> {
     DTC_TABLE.iter().find(|(c, _)| *c == code).map(|(_, d)| *d)
 }
 
-/// Honda 8-bit checksum: ((sum ^ 0xFF) + 1) & 0xFF.
+/// Honda 8-bit checksum: (0x100 - (sum % 256)) % 256.
 pub fn checksum8bit_honda(data: &[u8]) -> u8 {
     let sum: u32 = data.iter().map(|&b| b as u32).sum();
-    (((sum ^ 0xFF) + 1) & 0xFF) as u8
+    ((0x100 - (sum % 256)) % 256) as u8
 }
 
 /// Legacy variant kept from eculib.
@@ -344,8 +344,16 @@ mod tests {
     }
 
     #[test]
-    fn vin_vector_matches_pdf_table17() {
-        assert_eq!(format_message(&[0x72], &[0x71, 0x00]).0, vec![0x72, 0x05, 0x71, 0x00, 0x18]);
+    fn read_only_t0_probe_matches_spec_bytes() {
+        let (message_type, payload) = DetectProbe::T0.request();
+        assert_eq!(format_message(&message_type, &payload).0, vec![0x72, 0x05, 0x71, 0x00, 0x18]);
+    }
+
+    #[test]
+    fn checksum_matches_modulo_spec() {
+        assert_eq!(checksum8bit_honda(&[0x72, 0x05, 0x71, 0x00]), 0x18);
+        assert_eq!(checksum8bit_honda(&[0x00]), 0x00);
+        assert_eq!(checksum8bit_honda(&[0xFF, 0x01]), 0x00);
     }
 
     #[test]

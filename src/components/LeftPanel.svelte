@@ -21,7 +21,7 @@
   
   <div class="conn-badge" class:online={$isConnected}>
     <span class="dot"></span>
-    <span>{$isConnected ? 'ออนไลน์ (ECU)' : 'ออฟไลน์ (ROM)'}</span>
+    <span>{$isConnected ? 'เชื่อมต่อ ECU' : 'ยังไม่เชื่อมต่อ'}</span>
   </div>
 </div>
 

@@ -21,7 +21,7 @@ export const ECU_MODELS: EcuModel[] = [
   { model: 'Wave110i', years: '2011-2012', pn: '38770-KWW-643', cal: 'KWWM30D', flashKB: 48, gearbox: 'geared' },
   { model: 'Wave110i', years: '2016-2017', pn: '38770-K58-T81', flashKB: 64, gearbox: 'geared' },
   { model: 'Wave110i', years: '2021', pn: '38770-K2J-T01', flashKB: 64, gearbox: 'geared' },
-  { model: 'Wave125', years: '2012-2013', pn: '38770-KYZ-T03', cal: 'KWWM30D', gearbox: 'geared' },
+  { model: 'Wave125', years: '2012-2014', pn: '38770-KYZ-T03', cal: 'KWWM30D', flashKB: 48, gearbox: 'geared' },
   { model: 'Wave125i LED', years: '2018', pn: '38770-K73-M41', gearbox: 'geared' },
   // ---- geared: Cub/Dream ----
   { model: 'Dream Super Cub', years: '2019', pn: '38770-K76-T62', cal: 'K76L102', flashKB: 64, gearbox: 'geared' },

@@ -1,102 +1,81 @@
-use serialport::{SerialPort, ClearBuffer};
-use std::time::Duration;
-use std::io::Read;
-use std::io::Write;
+use crate::ecu::honda::{format_message, validate_response, DetectProbe};
 use crate::ecu::transport::EcuTransport;
+use serialport::{ClearBuffer, SerialPort};
+use std::io::{Read, Write};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::Duration;
 
-/// Production mode with real hardware connection
-pub const MOCK_MODE: bool = false;
+pub const KLINE_BAUD_RATE: u32 = 10_400;
 
+/// An open native serial connection. A successful connection requires a
+/// checksum-valid, read-only Honda K-Line probe; opening a COM port alone is
+/// deliberately not reported as an ECU connection.
 pub struct EcuConnection {
-    port: Option<Box<dyn SerialPort>>,
+    port: Box<dyn SerialPort>,
     port_name: String,
 }
 
 impl EcuConnection {
     pub fn new(port_name: &str) -> Result<Self, String> {
-        if MOCK_MODE {
-            // Mock mode - no actual port needed
-            return Ok(Self { 
-                port: None, 
-                port_name: port_name.to_string() 
-            });
-        }
-        
-        let port = serialport::new(port_name, 10400)
+        let port = serialport::new(port_name, KLINE_BAUD_RATE)
             .timeout(Duration::from_millis(1000))
+            .data_bits(serialport::DataBits::Eight)
             .parity(serialport::Parity::None)
             .stop_bits(serialport::StopBits::One)
+            .flow_control(serialport::FlowControl::None)
             .open()
-            .map_err(|e| format!("เปิดพอร์ตไม่ได้: {}", e))?;
-        
-        Ok(Self { 
-            port: Some(port), 
-            port_name: port_name.to_string() 
+            .map_err(|e| format!("เปิดพอร์ต {} ไม่ได้: {}", port_name, e))?;
+
+        Ok(Self {
+            port,
+            port_name: port_name.to_string(),
         })
     }
 
-    /// Honda K-Line Fast Init (maps to HondaECU.init in eculib/honda.py).
-    /// eculib drives TX low via FTDI bitbang; here we use the UART break
-    /// signal which is electrically identical (TX held low):
-    /// 1. set_break()  -> TX low for 70ms  (bitmode + write 0x00)
-    /// 2. clear_break() -> TX high, flush input, wait 130ms for ECU
+    /// Honda K-Line Fast Init: hold TX low, release, clear stale input and
+    /// allow the ECU time to answer. This is not a write/flash operation.
     pub fn fast_init(&mut self) -> Result<(), String> {
-        if MOCK_MODE {
-            // Mock successful init
-            println!("[MOCK] K-Line Fast Init สำเร็จบน {}", self.port_name);
-            return Ok(());
-        }
-
-        // Real hardware implementation
-        if let Some(ref mut port) = self.port {
-            port.set_break().map_err(|e| format!("ตั้ง break ไม่ได้: {}", e))?;
-            std::thread::sleep(Duration::from_millis(70));
-            port.clear_break().map_err(|e| format!("เคลียร์ break ไม่ได้: {}", e))?;
-            port.clear(ClearBuffer::Input).map_err(|e| format!("flush ไม่ได้: {}", e))?;
-            std::thread::sleep(Duration::from_millis(130));
-            Ok(())
-        } else {
-            Err("ไม่มีการเชื่อมต่อ".to_string())
-        }
-    }
-
-    /// อ่านข้อมูลจาก ECU
-    pub fn read(&mut self, buf: &mut [u8]) -> Result<usize, String> {
-        if MOCK_MODE {
-            // Return mock data
-            for byte in buf.iter_mut() {
-                *byte = 0xFF;
-            }
-            return Ok(buf.len());
-        }
-
-        if let Some(ref mut port) = self.port {
-            port.read(buf).map_err(|e| e.to_string())
-        } else {
-            Err("ไม่มีการเชื่อมต่อ".to_string())
-        }
-    }
-
-    /// เขียนข้อมูลไปยัง ECU
-    pub fn write(&mut self, data: &[u8]) -> Result<usize, String> {
-        if MOCK_MODE {
-            println!("[MOCK] เขียน {} ไบต์ไปยับ ECU", data.len());
-            return Ok(data.len());
-        }
-
-        if let Some(ref mut port) = self.port {
-            port.write(data).map_err(|e| e.to_string())
-        } else {
-            Err("ไม่มีการเชื่อมต่อ".to_string())
-        }
-    }
-
-    pub fn close(self) -> Result<(), String> {
-        // Port is automatically closed when dropped; flush remaining data
-        if let Some(mut port) = self.port {
-            let _ = port.flush();
-        }
+        self.port
+            .set_break()
+            .map_err(|e| format!("ส่ง K-Line Fast Init ไม่ได้: {}", e))?;
+        std::thread::sleep(Duration::from_millis(70));
+        self.port
+            .clear_break()
+            .map_err(|e| format!("ปล่อย K-Line Fast Init ไม่ได้: {}", e))?;
+        self.port
+            .clear(ClearBuffer::Input)
+            .map_err(|e| format!("ล้างข้อมูลค้างในพอร์ตไม่ได้: {}", e))?;
+        std::thread::sleep(Duration::from_millis(130));
         Ok(())
+    }
+
+    /// Probe only with the existing T0 status request. No erase, unlock,
+    /// reset, ROM read, or write command is issued during auto-connect.
+    pub fn verify_honda_kline(&mut self) -> Result<(), String> {
+        let (message_type, payload) = DetectProbe::T0.request();
+        let (request, _, _) = format_message(&message_type, &payload);
+        self.write(&request)?;
+
+        let mut response = [0u8; 256];
+        let count = self.read(&mut response).map_err(|_| {
+            "ยังไม่ทราบรุ่น: ไม่ได้รับคำตอบจาก ECU และยังไม่เชื่อมต่อ".to_string()
+        })?;
+        validate_response(&message_type, &response[..count]).ok_or_else(|| {
+            "ยังไม่ทราบรุ่น: คำตอบไม่ผ่านการตรวจ checksum/รูปแบบ และยังไม่เชื่อมต่อ".to_string()
+        })?;
+        Ok(())
+    }
+
+    pub fn read(&mut self, buf: &mut [u8]) -> Result<usize, String> {
+        self.port.read(buf).map_err(|e| e.to_string())
+    }
+
+    pub fn write(&mut self, data: &[u8]) -> Result<usize, String> {
+        self.port
+            .write_all(data)
+            .map_err(|e| format!("ส่งข้อมูลผ่านพอร์ตไม่ได้: {}", e))?;
+        Ok(data.len())
     }
 
     pub fn port_name(&self) -> &str {
@@ -119,5 +98,67 @@ impl EcuTransport for EcuConnection {
 
     fn write(&mut self, data: &[u8]) -> Result<usize, String> {
         EcuConnection::write(self, data)
+    }
+}
+
+/// One active ECU session per desktop application instance.
+#[derive(Clone, Default)]
+pub struct EcuSessionManager {
+    active: Arc<Mutex<Option<EcuConnection>>>,
+}
+
+impl EcuSessionManager {
+    /// Watch for unplugged serial endpoints independently of UI polling and
+    /// drop the native session after the next successful 200 ms poll.
+    pub fn start_disconnect_monitor(&self) {
+        let active = Arc::clone(&self.active);
+        thread::spawn(move || loop {
+            if let Ok(ports) = serialport::available_ports() {
+                let available = ports.into_iter().map(|port| port.port_name).collect::<Vec<_>>();
+                if let Ok(mut session) = active.lock() {
+                    let removed = session
+                        .as_ref()
+                        .map(|connection| !available.iter().any(|name| name == connection.port_name()))
+                        .unwrap_or(false);
+                    if removed {
+                        *session = None;
+                    }
+                }
+            }
+            thread::sleep(Duration::from_millis(200));
+        });
+    }
+
+    pub fn connect(&self, port_name: &str) -> Result<String, String> {
+        let mut active = self
+            .active
+            .lock()
+            .map_err(|_| "สถานะการเชื่อมต่อ ECU ใช้งานไม่ได้".to_string())?;
+        if let Some(connection) = active.as_ref() {
+            return Err(format!("มี session บน {} อยู่แล้ว กรุณาตัดการเชื่อมต่อก่อน", connection.port_name()));
+        }
+
+        let mut connection = EcuConnection::new(port_name)?;
+        connection.fast_init()?;
+        connection.verify_honda_kline()?;
+        *active = Some(connection);
+        Ok(format!("เชื่อมต่อสำเร็จ: K-Line response/checksum ผ่านบน {} (ยังไม่ทราบรุ่น)", port_name))
+    }
+
+    pub fn disconnect(&self) -> Result<(), String> {
+        let mut active = self
+            .active
+            .lock()
+            .map_err(|_| "สถานะการเชื่อมต่อ ECU ใช้งานไม่ได้".to_string())?;
+        *active = None;
+        Ok(())
+    }
+
+    pub fn active_port(&self) -> Result<Option<String>, String> {
+        let active = self
+            .active
+            .lock()
+            .map_err(|_| "สถานะการเชื่อมต่อ ECU ใช้งานไม่ได้".to_string())?;
+        Ok(active.as_ref().map(|connection| connection.port_name().to_string()))
     }
 }

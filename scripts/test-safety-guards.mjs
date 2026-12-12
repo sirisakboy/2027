@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+function compileTypeScript(source, filename) {
+  return ts.transpileModule(source, {
+    fileName: filename,
+    compilerOptions: {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.ESNext
+    }
+  }).outputText
+}
+
+function asModuleUrl(source) {
+  return `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
+}
+
+const tuneSource = await readFile(path.join(root, 'src/lib/tune.ts'), 'utf8')
+const tune = await import(asModuleUrl(compileTypeScript(tuneSource, 'tune.ts')))
+const original = Uint8Array.from([0, 1, 2, 127, 255])
+for (const style of ['limiter', 'fuel', 'ignition', 'lope', 'e85']) {
+  const result = tune.applyTune(original, '38770-K03-H01.bin', style, { factor: 1.5, amount: 10 })
+  assert.equal(result.changed, 0, `${style} must remain disabled until map/checksum evidence exists`)
+  assert.deepEqual(result.data, original, `${style} must not alter the BIN bytes`)
+  assert.notEqual(result.data, original, `${style} should return a defensive copy`)
+}
+
+const modelSource = await readFile(path.join(root, 'src/lib/ecu-models.ts'), 'utf8')
+const modelModuleUrl = asModuleUrl(compileTypeScript(modelSource, 'ecu-models.ts'))
+const analyzerSource = await readFile(path.join(root, 'src/lib/ecu-analyzer.ts'), 'utf8')
+const analyzerJs = compileTypeScript(analyzerSource, 'ecu-analyzer.ts')
+  .replace(/from ["']\.\/ecu-models["']/, `from '${modelModuleUrl}'`)
+const analyzer = await import(asModuleUrl(analyzerJs))
+
+assert.equal(analyzer.getOffsetProfileByKB(0).startOffset, 'unknown')
+assert.equal(analyzer.lookupEcuDatabase('Wave').foundInDb, false, 'partial model names must not pick arbitrary ECU profiles')
+assert.equal(analyzer.lookupEcuDatabase('38770-KYZ-T03').startOffset, '0x4000')
+assert.equal(analyzer.lookupEcuDatabase('38770-KYZ-T03').checksumOffset, '0x7600')
+const kyzImage = analyzer.analyzeBinData(new Uint8Array(49152), '38770-KYZ-T03.bin')
+assert.equal(kyzImage.startOffset, '0x4000')
+const unknownImage = analyzer.analyzeBinData(new Uint8Array(100), '38770-KYZ-T03.bin')
+assert.equal(unknownImage.startOffset, 'unknown', 'filename candidates must not override actual image size')
+assert.match(unknownImage.detectedId, /candidate/)
+
+const catalogSource = await readFile(path.join(root, 'src/lib/rom-catalog.ts'), 'utf8')
+const catalog = await import(asModuleUrl(compileTypeScript(catalogSource, 'rom-catalog.ts')))
+for (const id of ['w125i_led_stock', 'w125i_16000rpm_mod']) {
+  const item = catalog.ROM_CATALOG.find((candidate) => candidate.id === id)
+  assert.equal(item?.availability, 'blocked', `${id} must remain blocked`)
+  await assert.rejects(catalog.fetchRomBytes(item), /K73-M41|ความเข้ากันได้|ยืนยัน/)
+}
+for (const id of ['w110i_kww_stock', 'w125i_whale_stock']) {
+  const item = catalog.ROM_CATALOG.find((candidate) => candidate.id === id)
+  assert.notEqual(item?.availability, 'blocked', `${id} is available for local analysis`)
+}
+
+console.log('Safety guard tests passed: tuning is inert, partial identities do not infer offsets, and blocked ROMs cannot be fetched.')

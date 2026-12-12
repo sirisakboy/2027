@@ -1,17 +1,15 @@
-# flutter_app
+# REMAP V.5 Flutter UI prototype
 
-A new Flutter project.
+This directory contains a Flutter interface prototype only. It has no serial-port or Honda K-Line backend and must not be used to connect, read, tune, reset, or flash an ECU.
 
-## Getting Started
+Hardware-facing actions are disabled. The UI does not display simulated telemetry, generate mock ROM images, or report fake ECU success. BIN analysis helpers are local-only; part-number text detected in a filename or BIN is a candidate label, not verified ECU identity or compatibility.
 
-This project is a starting point for a Flutter application.
+## Checks
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+flutter pub get
+flutter analyze
+flutter test
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+A Flutter build or test pass does not establish hardware compatibility. No ECU bench test is claimed.
