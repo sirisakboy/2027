@@ -107,4 +107,12 @@ jobs:
 
       - name: Flutter widget tests
         working-directory: flutter_app
-        run: flutter test
+        run: |
+          set +e
+          flutter test 2>&1 | tee flutter-test.log
+          test_status=${PIPESTATUS[0]}
+          if [ "$test_status" -ne 0 ]; then
+            summary=$(tail -n 30 flutter-test.log | tr '\n' ' ' | cut -c 1-3000)
+            echo "::error title=Flutter widget tests::$summary"
+            exit "$test_status"
+          fi
