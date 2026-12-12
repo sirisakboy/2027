@@ -95,7 +95,14 @@ jobs:
         working-directory: flutter_app
         run: |
           flutter pub get
-          flutter analyze
+          set +e
+          flutter analyze 2>&1 | tee flutter-analyze.log
+          analyze_status=${PIPESTATUS[0]}
+          if [ "$analyze_status" -ne 0 ]; then
+            summary=$(tail -n 15 flutter-analyze.log | tr '\n' ' ' | cut -c 1-900)
+            echo "::error title=Flutter analyze::$summary"
+            exit "$analyze_status"
+          fi
 
       - name: Flutter widget tests
         working-directory: flutter_app
