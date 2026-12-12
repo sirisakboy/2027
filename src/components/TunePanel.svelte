@@ -135,19 +135,10 @@
   </div>
   <div class="tune-result">{lastResult}</div>
 
-  <div class="flash-section">
-    <button class="flash-btn" disabled title="ยังไม่รองรับ เพื่อป้องกันกล่องพัง">
-      🔒 แฟลช (ยังไม่รองรับ เพื่อป้องกันกล่องพัง)
-    </button>
-  </div>
 </div>
 
 <style>
   .tune-safety-note { margin-bottom: 8px; padding: 8px; border: 1px solid #725b15; border-radius: 4px; background: rgba(250, 204, 21, 0.07); color: #facc15; font-size: 10px; line-height: 1.5; }
-  .flash-section { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
-  .flash-btn{height:44px;background:linear-gradient(180deg,#0a3a6a 0%, #084080 20%, #052a55 50%, #031a33 100%);border:1px solid #00ccff;border-radius:6px;box-shadow:0 0 12px rgba(0,180,255,.6), inset 0 1px 0 rgba(255,255,255,.3);color:#fff;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:.25s;position:relative;overflow:hidden}
-  .flash-btn:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 0 20px rgba(0,220,255,.9),0 0 40px rgba(0,120,255,.5)}
-  .flash-btn:disabled{opacity:0.75;cursor:not-allowed}
   .tune-title {
     color: #7ad4ff;
     font-size: 11px;

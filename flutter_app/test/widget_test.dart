@@ -23,10 +23,7 @@ void main() {
     );
     expect(connectButton.onPressed, isNull);
 
-    final flashButton = tester.widget<ElevatedButton>(
-      find.widgetWithText(ElevatedButton, 'แฟลช ECU (ยังไม่รองรับ)'),
-    );
-    expect(flashButton.onPressed, isNull);
+    expect(find.textContaining('แฟลช ECU'), findsNothing);
   });
 
   testWidgets('DTC panel stays unavailable and shows no fabricated codes', (WidgetTester tester) async {

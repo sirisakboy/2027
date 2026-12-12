@@ -37,15 +37,6 @@ class DashboardPanel extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 12),
-        SizedBox(
-          height: 44,
-          child: ElevatedButton.icon(
-            onPressed: null,
-            icon: const Icon(Icons.lock),
-            label: const Text('แฟลช ECU (ยังไม่รองรับ)'),
-          ),
-        ),
       ],
     );
   }

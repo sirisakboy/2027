@@ -72,9 +72,4 @@ class EcuState extends ChangeNotifier {
     setLog('$sourceLabel: ${analysis.detectedId} · วิเคราะห์ไฟล์ในเครื่องเท่านั้น');
     notifyListeners();
   }
-
-  Future<void> flashRom() async {
-    isConnected = false;
-    setLog('ปิดการแฟลช ECU: ขั้นตอนเขียนและกู้คืนยังไม่ได้รับการยืนยัน');
-  }
 }
