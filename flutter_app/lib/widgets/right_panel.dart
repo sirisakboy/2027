@@ -46,7 +46,7 @@ class _RightPanelState extends State<RightPanel> {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 6,
             crossAxisSpacing: 6,
-            childAspectRatio: 2.2,
+            childAspectRatio: 1.5,
             children: [
               _buildToolButton(
                 icon: Icons.download,
