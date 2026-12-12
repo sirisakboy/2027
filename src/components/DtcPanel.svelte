@@ -1,83 +1,17 @@
 <script lang="ts">
-  import { isConnected, logMessage } from '../lib/stores'
-  import { getFaults, clearFaults, type FaultSet } from '../lib/ecu'
-  import { describeDtc, searchDtc } from '../lib/dtc'
+  import { searchDtc } from '../lib/dtc'
 
-  let faults: FaultSet = { current: [], past: [] }
-  let reading = false
-  let clearing = false
-  let hasRead = false
   let dtcQuery = ''
-
   $: lookupResults = dtcQuery.trim() ? searchDtc(dtcQuery) : []
-
-  async function handleRead() {
-    if (!$isConnected) {
-      logMessage.set('⚠️ เชื่อมต่อ ECU ก่อนอ่าน DTC')
-      return
-    }
-    reading = true
-    logMessage.set('🔍 กำลังอ่าน DTC...')
-    try {
-      faults = await getFaults()
-      hasRead = true
-      const n = faults.current.length + faults.past.length
-      logMessage.set(n === 0 ? '✅ ไม่มี DTC - กล่องปกติ' : `⚠️ พบ ${n} รหัสผิดปกติ`)
-    } catch (err: any) {
-      logMessage.set(`❌ อ่าน DTC ไม่สำเร็จ: ${err?.message ?? err}`)
-    } finally {
-      reading = false
-    }
-  }
-
-  async function handleClear() {
-    if (!hasRead || (faults.current.length === 0 && faults.past.length === 0)) {
-      logMessage.set('⚠️ ไม่มี DTC ให้ลบ - อ่านก่อน')
-      return
-    }
-    clearing = true
-    try {
-      const msg = await clearFaults()
-      faults = { current: [], past: [] }
-      logMessage.set(`✅ ${msg}`)
-    } catch (err: any) {
-      logMessage.set(`❌ ลบ DTC ไม่สำเร็จ: ${err?.message ?? err}`)
-    } finally {
-      clearing = false
-    }
-  }
 </script>
 
 <div class="dtc-panel">
-  <div class="dtc-title">🔍 DTC โค้ดผิดปกติ (K-Line / MIL / OBD-II)</div>
+  <div class="dtc-title">🔍 DTC โค้ดผิดปกติ (hardware read/clear ยังไม่รองรับ)</div>
   <div class="dtc-actions">
-    <button class="dtc-btn" on:click={handleRead} disabled={reading}>
-      {reading ? '⏳ กำลังอ่าน...' : '📖 อ่าน DTC'}
-    </button>
-    <button class="dtc-btn danger" on:click={handleClear} disabled={clearing}>
-      {clearing ? '⏳ กำลังลบ...' : '🧹 ลบ DTC'}
-    </button>
+    <button class="dtc-btn" disabled title="ยังไม่รองรับ เพื่อป้องกันกล่องพัง">📖 อ่าน DTC (ยังไม่รองรับ)</button>
+    <button class="dtc-btn danger" disabled title="ยังไม่รองรับ เพื่อป้องกันกล่องพัง">🧹 ล้าง DTC (ยังไม่รองรับ)</button>
   </div>
-  {#if !hasRead}
-    <div class="dtc-empty">ยังไม่อ่าน - กด “อ่าน DTC” (ต้องเชื่อมต่อ ECU ก่อน)</div>
-  {:else if faults.current.length === 0 && faults.past.length === 0}
-    <div class="dtc-ok">✅ No DTC - กล่องปกติ</div>
-  {:else}
-    {#if faults.current.length > 0}
-      <div class="dtc-group">ปัจจุบัน ({faults.current.length})</div>
-      {#each faults.current as code}
-        {@const d = describeDtc(code)}
-        <div class="dtc-item cur"><b>{code}</b> {d.th} <span>({d.symptom})</span></div>
-      {/each}
-    {/if}
-    {#if faults.past.length > 0}
-      <div class="dtc-group">เคยเกิด ({faults.past.length})</div>
-      {#each faults.past as code}
-        {@const d = describeDtc(code)}
-        <div class="dtc-item past"><b>{code}</b> {d.th} <span>({d.symptom})</span></div>
-      {/each}
-    {/if}
-  {/if}
+  <div class="dtc-empty">ยังไม่รองรับ เพื่อป้องกันกล่องพัง — โปรโตคอลอ่าน/ล้าง DTC ยังไม่ผ่านการยืนยัน จึงไม่มีการแสดงผล DTC จาก ECU</div>
 
   <div class="dtc-lookup">
     <div class="dtc-group">📚 ค้นหารหัสโค้ด DTC / OBD-II (ใช้งานได้แม้ออฟไลน์)</div>
@@ -142,20 +76,19 @@
   }
   .dtc-btn:disabled {
     opacity: 0.6;
-    cursor: wait;
+    cursor: not-allowed;
   }
   .dtc-btn.danger {
     background: #5a2a0a;
     border-color: #ffaa00;
     color: #ffcc7a;
   }
-  .dtc-empty, .dtc-ok {
+  .dtc-empty {
     font-size: 10px;
-    color: #7a9ab8;
+    color: #facc15;
     text-align: center;
     padding: 6px;
   }
-  .dtc-ok { color: #00ffaa; }
   .dtc-group {
     font-size: 10px;
     color: #7ad4ff;
@@ -170,11 +103,6 @@
     color: #ffd4d4;
     background: rgba(255, 60, 60, 0.1);
     border: 1px solid rgba(255, 60, 60, 0.3);
-  }
-  .dtc-item.past {
-    color: #ffe9b8;
-    background: rgba(255, 170, 0, 0.08);
-    border-color: rgba(255, 170, 0, 0.3);
   }
   .dtc-item.lookup {
     color: #d0f0ff;

@@ -23,7 +23,7 @@ final List<EcuModel> kEcuModels = [
   const EcuModel(model: 'Wave110i', years: '2011-2012', pn: '38770-KWW-643', cal: 'KWWM30D', vendor: 'Keihin', flashKB: 48, gearbox: 'geared'),
   const EcuModel(model: 'Wave110i', years: '2016-2017', pn: '38770-K58-T81', vendor: 'Keihin', flashKB: 64, gearbox: 'geared'),
   const EcuModel(model: 'Wave110i', years: '2021', pn: '38770-K2J-T01', vendor: 'Keihin', flashKB: 64, gearbox: 'geared'),
-  const EcuModel(model: 'Wave125', years: '2012-2013', pn: '38770-KYZ-T03', cal: 'KWWM30D', vendor: 'Keihin', flashKB: 64, gearbox: 'geared'),
+  const EcuModel(model: 'Wave125', years: '2012-2014', pn: '38770-KYZ-T03', cal: 'KWWM30D', vendor: 'Keihin', flashKB: 48, gearbox: 'geared'),
   const EcuModel(model: 'Dream Super Cub', years: '2019', pn: '38770-K76-T62', cal: 'K76L102', vendor: 'Keihin', flashKB: 64, gearbox: 'geared'),
   const EcuModel(model: 'MSX125', years: '2013-2015', pn: '38770-K26-901', cal: 'KWWM404', vendor: 'Keihin', flashKB: 48, gearbox: 'geared'),
   const EcuModel(model: 'MSX125 SF', years: '2016-2019', pn: '38770-K26-B13', cal: 'K03S203', vendor: 'Keihin', flashKB: 64, gearbox: 'geared'),

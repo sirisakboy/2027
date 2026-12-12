@@ -46,7 +46,7 @@ jobs:
           workspaces: src-tauri
 
       - name: Install Linux deps
-        if: matrix.platform == 'ubuntu-latest'
+        if: startsWith(matrix.platform, 'ubuntu')
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libudev-dev libxdo-dev
@@ -55,7 +55,18 @@ jobs:
         run: npm ci
 
       - name: Typecheck (fail fast)
-        run: npx tsc --noEmit
+        run: npm run lint
+
+      - name: ROM and safety checks
+        run: |
+          npm run test:safety
+          npm run audit:roms
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Build Tauri (.msi/.exe/.deb)
         uses: tauri-apps/tauri-action@v0
@@ -69,3 +80,23 @@ jobs:
         with:
           name: remap-v5-${{ matrix.name }}
           path: src-tauri/target/**/bundle/**/*
+
+  flutter-ui:
+    name: Flutter UI safety tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Flutter analyze
+        working-directory: flutter_app
+        run: |
+          flutter pub get
+          flutter analyze
+
+      - name: Flutter widget tests
+        working-directory: flutter_app
+        run: flutter test

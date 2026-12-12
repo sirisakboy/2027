@@ -1,0 +1,50 @@
+{
+  "sourceRepo": "sirisakboy/file",
+  "sourceCommit": "651b64ec71415ffcabf10bb5663a33b2870ab339",
+  "sourceArtifact": "CATALOG.csv",
+  "limitations": "Catalog paths, labels, sizes, and hashes are repository observations, not OEM certification or proof of vehicle compatibility. XDF association is not automatically validated by matching names.",
+  "records": {
+    "w110i_kww_stock": {
+      "status": "source_hash_match",
+      "sourcePath": "ไฟล์เดิมโรงงาน/WAVE110_KWW-643/38770-KWW-643.bin",
+      "sourceSizeBytes": 49152,
+      "sourceSha256": "67324d40a2a7bf38051ea1c5024ca222a40fb6a94f8533246f1c29b88e72561b",
+      "localPath": "public/bins/stock/38770-KWW-643.bin",
+      "note": "Local BIN is byte-identical to this file in the source catalog; no OEM provenance is implied."
+    },
+    "w125i_whale_stock": {
+      "status": "source_hash_match",
+      "sourcePath": "ไฟล์เดิมโรงงาน/WAVE125_KYZ-T03/38770-KYZ-T03.bin",
+      "sourceSizeBytes": 49152,
+      "sourceSha256": "f72a672e37ab7755197311b41b2af3be33531554c32770d88b01340f6f4e6484",
+      "localPath": "public/bins/stock/38770-KYZ-T03.bin",
+      "sourceXdfPath": "XDF THAI/48kb/38770-KYZ-T03 - Wave125i.xdf",
+      "sourceXdfSizeBytes": 28971,
+      "sourceXdfSha256": "622fb9c9a7e50fbfeac396a730dd19f0bcf9a221bbafbc473c12e2c35e13fd17",
+      "localXdfPath": "resources/xdf/48kb/38770-KYZ-T03 - Wave125i.xdf",
+      "note": "The BIN and XDF catalog entries are in the 48 KB category and local SHA-256 values match their respective source entries. This is repository evidence, not OEM certification or proof that a modified BIN is compatible."
+    },
+    "w125i_led_stock": {
+      "status": "blocked_no_exact_part_number_match",
+      "partNumber": "38770-K73-M41",
+      "sourceSearch": "No exact K73-M41 entry found in the source CATALOG.csv at this commit.",
+      "nearbyButNotEquivalentCandidate": {
+        "partNumber": "38770-K73-T32",
+        "sourceBinPath": "ไฟล์เดิมโรงงาน/Wave125i 38770-K73-T32(2017)/38770-K73-T32-Original.bin",
+        "sourceBinSizeBytes": 65536,
+        "sourceBinSha256": "89e0eeb8888ddea450b54a6ab4932ce35f2807229e03526b65ff1cd890a90aee",
+        "sourceXdfPath": "XDF THAI/64kb/38770-K73-T32 - Wave125i.xdf",
+        "sourceXdfSha256": "5670e4677a24b568c44941ae7065d08caa82b6391c98c620145f77067ce71e03"
+      },
+      "note": "K73-T32 is not substituted for K73-M41. Keep this Catalog item blocked until an exact, verified source is provided."
+    },
+    "w125i_16000rpm_mod": {
+      "status": "blocked_size_and_compatibility_unverified",
+      "localPath": "public/bins/modified/125i_16000RPM.bin",
+      "localSizeBytes": 65536,
+      "partNumberClaim": "38770-KYZ-T03",
+      "sourceStockSizeBytes": 49152,
+      "note": "The local modified file is 64 KB while source stock/XDF evidence for KYZ-T03 is 48 KB. Do not infer compatibility from the filename or Part Number claim."
+    }
+  }
+}

@@ -68,8 +68,9 @@ export function getOffsetProfileByKB(flashKB: number): {
     case 128:
       return { startOffset: '0xE0000', checksumOffset: '0xB000', accessOffset: '0x1FFFF', mcuFamily: 'M16C 128KB' }
     case 64:
-    default:
       return { startOffset: '0x8000', checksumOffset: '0x0000', accessOffset: '0xFFFF', mcuFamily: 'R8C 64KB' }
+    default:
+      return { startOffset: 'unknown', checksumOffset: 'unknown', accessOffset: 'unknown', mcuFamily: 'unknown' }
   }
 }
 
@@ -90,8 +91,8 @@ export function validateEcuIdFormat(raw: string, customModels: EcuModel[] = []):
       state: 'valid',
       standard: 'Keihin',
       message: lookup.foundInDb && lookup.model
-        ? `Keihin Standard (${lookup.model.model}) | BIN: ${lookup.recommendedBinName}`
-        : `Keihin Standard Format | แนะนำไฟล์: ${lookup.recommendedBinName}`
+        ? `รูปแบบ Keihin และรหัสอยู่ในฐานข้อมูลอ้างอิง (${lookup.model.model}); ไม่ใช่การยืนยันจาก ECU`
+        : 'รูปแบบ Keihin ถูกต้อง แต่ไม่พบ Part Number ในฐานข้อมูลอ้างอิง; รุ่นและความเข้ากันได้ยังไม่ยืนยัน'
     }
   }
   if (shindengenRegex.test(val)) {
@@ -99,22 +100,22 @@ export function validateEcuIdFormat(raw: string, customModels: EcuModel[] = []):
       state: 'valid',
       standard: 'Shindengen',
       message: lookup.foundInDb && lookup.model
-        ? `Shindengen Standard (${lookup.model.model}) | BIN: ${lookup.recommendedBinName}`
-        : `Shindengen Standard Format | แนะนำไฟล์: ${lookup.recommendedBinName}`
+        ? `รูปแบบ Shindengen และรหัสอยู่ในฐานข้อมูลอ้างอิง (${lookup.model.model}); ไม่ใช่การยืนยันจาก ECU`
+        : 'รูปแบบ Shindengen ถูกต้อง แต่ไม่พบ Part Number ในฐานข้อมูลอ้างอิง; รุ่นและความเข้ากันได้ยังไม่ยืนยัน'
     }
   }
   if (tcuRegex.test(val)) {
     return {
       state: 'valid',
       standard: 'TCU/ECM',
-      message: `Honda ECM/TCU Format | แนะนำไฟล์: ${lookup.recommendedBinName}`
+      message: 'รูปแบบรหัส Honda ECM/TCU ถูกต้องเท่านั้น; โปรโตคอลและความเข้ากันได้ยังไม่ยืนยัน'
     }
   }
   if (lookup.foundInDb && lookup.model) {
     return {
       state: 'valid',
       standard: 'Database',
-      message: `พบในฐานข้อมูล: ${lookup.model.model} (${lookup.model.pn}) | Offset: ${lookup.startOffset}`
+      message: `พบรหัสในฐานข้อมูลอ้างอิง: ${lookup.model.model} (${lookup.model.pn}); ไม่ใช่การยืนยันจาก ECU`
     }
   }
   if (/^[A-Z0-9-]{4,24}$/.test(val)) {
@@ -136,14 +137,14 @@ export function lookupEcuDatabase(query: string, customModels: EcuModel[] = []):
   const allModels = [...customModels, ...ECU_MODELS]
 
   if (!cleanQuery) {
-    const profile = getOffsetProfileByKB(64)
+    const profile = getOffsetProfileByKB(0)
     return {
-      recommendedBinName: 'SELECT_ECU_ID.bin',
+      recommendedBinName: '',
       checksumOffset: profile.checksumOffset,
       startOffset: profile.startOffset,
       accessOffset: profile.accessOffset,
       mcuFamily: profile.mcuFamily,
-      flashSizeKB: 64,
+      flashSizeKB: 0,
       foundInDb: false
     }
   }
@@ -152,17 +153,15 @@ export function lookupEcuDatabase(query: string, customModels: EcuModel[] = []):
   const matchedModel = allModels.find(
     m =>
       m.pn.toUpperCase() === cleanQuery ||
-      m.pn.toUpperCase().replace(/-/g, '') === normalizedQuery ||
-      m.pn.toUpperCase().includes(cleanQuery) ||
-      m.model.toUpperCase().includes(cleanQuery)
+      m.pn.toUpperCase().replace(/-/g, '') === normalizedQuery
   )
 
   if (matchedModel) {
-    const kb = matchedModel.flashKB ?? 64
+    const kb = matchedModel.flashKB ?? 0
     const profile = getOffsetProfileByKB(kb)
     return {
       model: matchedModel,
-      recommendedBinName: `${matchedModel.model.replace(/\s+/g, '_')}_${matchedModel.pn.replace(/-/g, '_')}_STOCK.bin`,
+      recommendedBinName: '',
       checksumOffset: profile.checksumOffset,
       startOffset: profile.startOffset,
       accessOffset: profile.accessOffset,
@@ -172,14 +171,14 @@ export function lookupEcuDatabase(query: string, customModels: EcuModel[] = []):
     }
   }
 
-  const profile = getOffsetProfileByKB(64)
+  const profile = getOffsetProfileByKB(0)
   return {
-    recommendedBinName: `CUSTOM_${cleanQuery.replace(/[^A-Z0-9_-]/g, '_')}.bin`,
+    recommendedBinName: '',
     checksumOffset: profile.checksumOffset,
     startOffset: profile.startOffset,
     accessOffset: profile.accessOffset,
     mcuFamily: profile.mcuFamily,
-    flashSizeKB: 64,
+    flashSizeKB: 0,
     foundInDb: false
   }
 }
@@ -202,7 +201,7 @@ export function analyzeBinData(buf: Uint8Array, filename: string, customModels: 
     const upperPn = model.pn.toUpperCase()
     if (upperName.includes(upperPn.replace(/-/g, '')) || upperName.includes(upperPn)) {
       matchedModel = model
-      detectedId = model.pn
+      detectedId = `Filename candidate: ${model.pn}`
       break
     }
   }
@@ -217,8 +216,9 @@ export function analyzeBinData(buf: Uint8Array, filename: string, customModels: 
     }
     const pnMatch = textChunk.match(/(3[08]\d{3}-[A-Z0-9]{2,5}-[A-Z0-9]{2,4})/i)
     if (pnMatch) {
-      detectedId = pnMatch[1].toUpperCase()
-      matchedModel = allModels.find(m => m.pn.toUpperCase() === detectedId) ?? findModelByPn(detectedId)
+      const candidatePn = pnMatch[1].toUpperCase()
+      detectedId = `BIN text candidate: ${candidatePn}`
+      matchedModel = allModels.find(m => m.pn.toUpperCase() === candidatePn) ?? findModelByPn(candidatePn)
     }
   }
 
@@ -230,10 +230,11 @@ export function analyzeBinData(buf: Uint8Array, filename: string, customModels: 
   // 3. Determine offsets based on exact file size & verified PDF table
   const knownKB = buf.length === 49152 || buf.length === 48576 ? 48
     : buf.length === 57344 ? 56
+    : buf.length === 65536 ? 64
     : buf.length === 98304 ? 96
-    : buf.length >= 131072 ? 128
-    : 64
-  const profile = getOffsetProfileByKB(matchedModel?.flashKB ?? knownKB)
+    : buf.length === 131072 ? 128
+    : 0
+  const profile = getOffsetProfileByKB(knownKB)
 
   return {
     checksum: `${crcHex} (H8:${hondaHex})`,

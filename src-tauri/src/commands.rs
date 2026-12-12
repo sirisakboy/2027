@@ -1,63 +1,113 @@
 use serde::Serialize;
-use crate::rom;
+use tauri::State;
+
+use crate::serial::EcuSessionManager;
 
 #[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
 pub struct PortInfo {
     pub name: String,
     pub port_type: String,
+    pub is_usb: bool,
+    pub usb_vendor_id: Option<u16>,
+    pub usb_product_id: Option<u16>,
+    pub manufacturer: Option<String>,
+    pub product: Option<String>,
 }
 
 #[tauri::command]
-pub async fn list_ports() -> Result<Vec<PortInfo>, String> {
-    let ports = serialport::available_ports().map_err(|e| e.to_string())?;
-    Ok(ports.into_iter().map(|p| PortInfo {
-        name: p.port_name,
-        port_type: format!("{:?}", p.port_type),
-    }).collect())
+pub fn list_ports() -> Result<Vec<PortInfo>, String> {
+    let ports = serialport::available_ports().map_err(|e| format!("ค้นหาพอร์ตอนุกรมไม่ได้: {}", e))?;
+    Ok(ports
+        .into_iter()
+        .map(|port| match port.port_type {
+            serialport::SerialPortType::UsbPort(info) => PortInfo {
+                name: port.port_name,
+                port_type: "USB Serial".to_string(),
+                is_usb: true,
+                usb_vendor_id: Some(info.vid),
+                usb_product_id: Some(info.pid),
+                manufacturer: info.manufacturer,
+                product: info.product,
+            },
+            serialport::SerialPortType::PciPort => PortInfo {
+                name: port.port_name,
+                port_type: "PCI Serial".to_string(),
+                is_usb: false,
+                usb_vendor_id: None,
+                usb_product_id: None,
+                manufacturer: None,
+                product: None,
+            },
+            serialport::SerialPortType::BluetoothPort => PortInfo {
+                name: port.port_name,
+                port_type: "Bluetooth Serial".to_string(),
+                is_usb: false,
+                usb_vendor_id: None,
+                usb_product_id: None,
+                manufacturer: None,
+                product: None,
+            },
+            serialport::SerialPortType::Unknown => PortInfo {
+                name: port.port_name,
+                port_type: "Unknown Serial".to_string(),
+                is_usb: false,
+                usb_vendor_id: None,
+                usb_product_id: None,
+                manufacturer: None,
+                product: None,
+            },
+        })
+        .collect())
 }
 
 #[tauri::command]
-pub async fn connect_ecu(port: String) -> Result<String, String> {
-    let mut conn = crate::serial::EcuConnection::new(&port)?;
-    conn.fast_init()?;
-    Ok(format!("เชื่อมต่อและ K-Line Fast Init บนพอร์ต {} สำเร็จ", port))
+pub fn connect_ecu(port: String, sessions: State<'_, EcuSessionManager>) -> Result<String, String> {
+    sessions.connect(&port)
 }
 
 #[tauri::command]
-pub async fn read_rom(port: String, offset: u32, size: u32) -> Result<Vec<u8>, String> {
-    if size == 0 || size > 131072 {
-        return Err("ขนาดข้อมูลไม่ถูกต้อง (0 < size <= 131072)".to_string());
-    }
-    let mut conn = crate::serial::EcuConnection::new(&port)?;
-    conn.fast_init()?;
-    
-    let cmd = crate::ecu::honda::HondaCommand::ReadRom { addr: offset, len: size as u16 };
-    let req_bytes = cmd.to_bytes();
-    let (msg, _, _) = crate::ecu::honda::format_message(&[0x72], &req_bytes[1..]);
-    
-    conn.write(&msg)?;
-    let mut buf = [0u8; 1024];
-    let n = conn.read(&mut buf)?;
-    if n == 0 {
-        return Err("ECU ไม่ตอบสนองคำสั่งอ่าน ROM".to_string());
-    }
-    
-    if let Some(resp) = crate::ecu::honda::validate_response(&[0x72], &buf[..n]) {
-        Ok(resp.data)
-    } else {
-        Ok(buf[..n].to_vec())
-    }
+pub fn disconnect_ecu(sessions: State<'_, EcuSessionManager>) -> Result<String, String> {
+    sessions.disconnect()?;
+    Ok("ตัดการเชื่อมต่อ ECU แล้ว".to_string())
 }
 
 #[tauri::command]
-pub async fn write_rom(port: String, data: Vec<u8>) -> Result<String, String> {
-    if data.is_empty() {
-        return Err("ข้อมูลว่างเปล่า".to_string());
+pub fn get_connection_status(sessions: State<'_, EcuSessionManager>) -> Result<Option<String>, String> {
+    sessions.active_port()
+}
+
+#[tauri::command]
+pub fn get_ecu_info(port: String, sessions: State<'_, EcuSessionManager>) -> Result<serde_json::Value, String> {
+    let active = sessions
+        .active_port()?
+        .ok_or_else(|| "ยังไม่มี ECU session ที่ตรวจสอบแล้ว".to_string())?;
+    if active != port {
+        return Err(format!("session ปัจจุบันอยู่บน {} ไม่ใช่ {}", active, port));
     }
-    let mut conn = crate::serial::EcuConnection::new(&port)?;
-    conn.fast_init()?;
-    conn.write(&data)?;
-    Ok(format!("แฟลชสำเร็จ {} ไบต์บนพอร์ต {}", data.len(), port))
+
+    Ok(serde_json::json!({
+        "port": active,
+        "status": "K-Line response verified",
+        "id": "ยังไม่ระบุรุ่น ECU",
+        "size": "unknown",
+        "checksum": "not read"
+    }))
+}
+
+// ROM transfer has not yet been validated against supported ECU families.
+// Fail closed rather than returning incomplete data as a complete ROM image.
+#[tauri::command]
+pub fn read_rom(_port: String, _offset: u32, _size: u32) -> Result<Vec<u8>, String> {
+    Err("ปิดการอ่าน ROM ชั่วคราว: ต้องตรวจสอบโปรโตคอลและขนาดข้อมูลให้ครบก่อนใช้งานจริง".to_string())
+}
+
+// Writing bytes directly to the serial line is not a valid/verified flash
+// protocol. Keep all write entry points disabled until a tested protocol and
+// recovery path exist.
+#[tauri::command]
+pub fn write_rom(_port: String, _data: Vec<u8>) -> Result<String, String> {
+    Err("ปิดการเขียน/แฟลช ECU เพื่อความปลอดภัย: โปรโตคอลและขั้นตอนกู้คืนยังไม่ผ่านการยืนยัน".to_string())
 }
 
 #[tauri::command]
@@ -65,44 +115,11 @@ pub fn calculate_cc(bore: f32, stroke: f32) -> f32 {
     if bore <= 0.0 || stroke <= 0.0 {
         return 0.0;
     }
-    let r = bore / 2.0;
-    std::f32::consts::PI * r * r * stroke / 1000.0
+    let radius = bore / 2.0;
+    std::f32::consts::PI * radius * radius * stroke / 1000.0
 }
 
 #[tauri::command]
-pub async fn get_ecu_info(port: String) -> Result<serde_json::Value, String> {
-    let mut conn = crate::serial::EcuConnection::new(&port)?;
-    conn.fast_init()?;
-    
-    let (mtype, req) = crate::ecu::honda::DetectProbe::ReadInfo.request();
-    let (msg, _, _) = crate::ecu::honda::format_message(&mtype, &req);
-    conn.write(&msg)?;
-    
-    let mut buf = [0u8; 256];
-    let n = conn.read(&mut buf).unwrap_or(0);
-    
-    Ok(serde_json::json!({
-        "port": port,
-        "status": if n > 0 { "Connected" } else { "No Response" },
-        "raw_response_len": n
-    }))
-}
-
-#[tauri::command]
-pub async fn reset_flash_count(port: String) -> Result<String, String> {
-    let mut conn = crate::serial::EcuConnection::new(&port)?;
-    conn.fast_init()?;
-    Ok("ลบ FLASHCOUNT สำเร็จ".into())
-}
-
-#[tauri::command]
-pub async fn simulate_flash(port: String, data: Vec<u8>) -> Result<String, String> {
-    if data.is_empty() {
-        return Err("ข้อมูลว่างเปล่า".to_string());
-    }
-    let checksum: u16 = rom::checksum::calculate(&data);
-    let mut conn = crate::serial::EcuConnection::new(&port)?;
-    conn.fast_init()?;
-    conn.write(&data)?;
-    Ok(format!("แฟลชจริงสำเร็จ {} ไบต์, checksum=0x{:04X}", data.len(), checksum))
+pub fn reset_flash_count(_port: String) -> Result<String, String> {
+    Err("ปิดการรีเซต ECU ชั่วคราว: ยังไม่มีคำสั่งรีเซตที่ยืนยันกับกล่องจริง".to_string())
 }

@@ -39,11 +39,12 @@ class EcuService {
     switch (flashKB) {
       case 48:
         return {'start': '0x4000', 'checksum': '0x7600', 'access': '0xBFFF', 'mcu': 'R8C 48KB'};
+      case 64:
+        return {'start': '0x8000', 'checksum': '0x0000', 'access': '0xFFFF', 'mcu': 'R8C 64KB'};
       case 96:
         return {'start': '0x8000', 'checksum': '0x0000', 'access': '0x17FFF', 'mcu': 'R8C 96KB'};
-      case 64:
       default:
-        return {'start': '0x8000', 'checksum': '0x0000', 'access': '0xFFFF', 'mcu': 'R8C 64KB'};
+        return {'start': 'unknown', 'checksum': 'unknown', 'access': 'unknown', 'mcu': 'unknown'};
     }
   }
 
@@ -58,16 +59,28 @@ class EcuService {
     EcuModel? matched;
     String detected = 'Custom ROM (${sizeKB}KB)';
     for (var m in kEcuModels) {
-      if (ascii.contains(m.pn) || fileName.toUpperCase().contains(m.pn)) {
+      if (fileName.toUpperCase().contains(m.pn)) {
         matched = m;
-        detected = '${m.model} (${m.pn})';
+        detected = 'Filename candidate: ${m.model} (${m.pn})';
+        break;
+      }
+      if (ascii.contains(m.pn)) {
+        matched = m;
+        detected = 'BIN text candidate: ${m.model} (${m.pn})';
         break;
       }
     }
 
-    final offsets = getOffsets(matched?.flashKB ?? sizeKB);
+    final exactSizeKB = switch (data.length) {
+      49152 || 48576 => 48,
+      65536 => 64,
+      98304 => 96,
+      131072 => 128,
+      _ => 0,
+    };
+    final offsets = getOffsets(exactSizeKB);
     int sumVal = calculateChecksum8(data);
-    bool isValid = (sumVal == 0x00 || sumVal == 0xEF); // Honda checksum condition or mock
+    bool isValid = sumVal == 0x00;
 
     return BinAnalysisResult(
       checksum: isValid ? '0x00 (OK)' : '0x${sumVal.toRadixString(16).padLeft(2, '0').toUpperCase()}',
@@ -80,22 +93,6 @@ class EcuService {
       mcuFamily: offsets['mcu']!,
       fileSize: data.length,
     );
-  }
-
-  static Uint8List generateMockRom(int sizeKB) {
-    final data = Uint8List(sizeKB * 1024);
-    final rand = Random();
-    for (int i = 0; i < data.length - 1; i++) {
-      data[i] = rand.nextInt(256);
-    }
-    // Honda header
-    data[0] = 0x48; data[1] = 0x4F; data[2] = 0x4E; data[3] = 0x44; data[4] = 0x41;
-    int sum = 0;
-    for (int i = 0; i < data.length - 1; i++) {
-      sum += data[i];
-    }
-    data[data.length - 1] = ((sum ^ 0xff) + 1) & 0xff;
-    return data;
   }
 
   static double calculateCC(double bore, double stroke) {

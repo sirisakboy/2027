@@ -5,10 +5,12 @@ export interface RomCatalogItem {
   years: string
   partNumber: string
   type: 'stock' | 'modified'
-  flashSizeKB: number
+  flashSizeKB?: number
   description: string
   rpmLimit?: number
   filePath: string
+  availability?: 'available' | 'blocked'
+  availabilityReason?: string
   vendor: 'Keihin' | 'Shindengen'
   gearbox: 'geared' | 'auto'
   tags: string[]
@@ -66,8 +68,8 @@ export const ROM_CATALOG: RomCatalogItem[] = [
     partNumber: '38770-KWW-643',
     type: 'stock',
     flashSizeKB: 48,
-    description: 'ไฟล์เดิมโรงงาน Wave 110i สเต็ป 4 รุ่นแรกท่อรอด 48KB',
-    filePath: '/bins/stock/WAVE110_KWW-643.bin',
+    description: 'BIN 48KB ของ KWW ที่ SHA-256 ตรงกับรายการในคลัง sirisakboy/file (ไม่ใช่การรับรอง OEM หรือ compatibility)',
+    filePath: '/bins/stock/38770-KWW-643.bin',
     vendor: 'Keihin',
     gearbox: 'geared',
     tags: ['Wave110i', 'Stock', '48KB']
@@ -140,12 +142,13 @@ export const ROM_CATALOG: RomCatalogItem[] = [
     years: '2018',
     partNumber: '38770-K73-M41',
     type: 'stock',
-    flashSizeKB: 64,
-    description: 'ไฟล์เดิมโรงงาน Wave 125i LED ไฟหน้าสองชั้น 64KB',
+    description: 'ระงับการโหลด: ยังยืนยัน BIN/XDF ที่ตรงกับ Part Number 38770-K73-M41 ไม่ได้',
     filePath: '/bins/stock/Wave125i_38770-K73-T32_2017_.bin',
+    availability: 'blocked',
+    availabilityReason: 'ไม่พบหลักฐานของ K73-M41; ห้ามใช้ K73-T32 แทน',
     vendor: 'Keihin',
     gearbox: 'geared',
-    tags: ['Wave125i', 'LED', 'Stock', '64KB']
+    tags: ['Wave125i', 'LED', 'Stock', 'รอยืนยัน Part Number']
   },
   {
     id: 'w125i_whale_stock',
@@ -154,9 +157,9 @@ export const ROM_CATALOG: RomCatalogItem[] = [
     years: '2012-2014',
     partNumber: '38770-KYZ-T03',
     type: 'stock',
-    flashSizeKB: 64,
-    description: 'ไฟล์เดิมโรงงาน Wave 125i รุ่นปลาวาฬ กล่อง Keihin 64KB',
-    filePath: '/bins/stock/Wave125i_38770-KYZ-T03_2012_.bin',
+    flashSizeKB: 48,
+    description: 'ไฟล์ stock 48KB ที่ SHA-256 ตรงกับรายการในคลัง sirisakboy/file (ไม่ใช่การรับรองจาก OEM)',
+    filePath: '/bins/stock/38770-KYZ-T03.bin',
     vendor: 'Keihin',
     gearbox: 'geared',
     tags: ['Wave125i', 'ปลาวาฬ', 'Stock']
@@ -168,13 +171,13 @@ export const ROM_CATALOG: RomCatalogItem[] = [
     years: 'All Years',
     partNumber: '38770-KYZ-T03',
     type: 'modified',
-    flashSizeKB: 64,
-    description: 'ไฟล์โม Wave 125i ปลดรอบ 16,000 RPM น้ำมัน +20% สำหรับรถแคม/ลูกโต',
-    rpmLimit: 16000,
+    description: 'ระงับการโหลด: ไฟล์มีขนาด 64KB แต่ stock/XDF ของ KYZ-T03 ในดัชนีมี 48KB; ที่มาและ compatibility ยังไม่ยืนยัน',
     filePath: '/bins/modified/125i_16000RPM.bin',
+    availability: 'blocked',
+    availabilityReason: 'ขนาดและความเข้ากันได้กับ KYZ-T03 ยังไม่ยืนยัน',
     vendor: 'Keihin',
     gearbox: 'geared',
-    tags: ['Wave125i', 'Mod', '16000RPM']
+    tags: ['Wave125i', 'Mod', 'รอตรวจสอบ 48KB/64KB']
   },
 
   // --- Scoopy i / Zoomer-X / Click ---
@@ -301,6 +304,9 @@ export const ROM_CATALOG: RomCatalogItem[] = [
  * Loads binary data from either local public route or direct fetch
  */
 export async function fetchRomBytes(item: RomCatalogItem): Promise<Uint8Array> {
+  if (item.availability === 'blocked') {
+    throw new Error(item.availabilityReason || 'ROM นี้ถูกระงับเพื่อรอยืนยันต้นฉบับ')
+  }
   const res = await fetch(item.filePath)
   if (!res.ok) {
     throw new Error(`โหลดไฟล์ ${item.name} ล้มเหลว (HTTP ${res.status})`)

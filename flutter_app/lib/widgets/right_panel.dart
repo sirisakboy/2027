@@ -50,28 +50,21 @@ class _RightPanelState extends State<RightPanel> {
             children: [
               _buildToolButton(
                 icon: Icons.download,
-                label: 'ดูดไฟล์ ROM',
+                label: 'อ่าน ROM (ยังไม่รองรับ)',
                 onTap: () => state.readRom(),
+                enabled: false,
               ),
               _buildToolButton(
                 icon: Icons.folder_open,
-                label: 'เลือกไฟล์ BIN',
-                onTap: () {
-                  // Simulate loading a bin
-                  final bin = EcuService.generateMockRom(64);
-                  state.applyBin(bin, 'Wave110i_Stock_64K.bin', '📁 เลือกไฟล์ BIN');
-                },
+                label: 'เลือก BIN (ยังไม่รองรับ)',
+                onTap: () {},
+                enabled: false,
               ),
               _buildToolButton(
                 icon: Icons.save,
-                label: 'บันทึก BIN',
-                onTap: () {
-                  if (state.selectedBin == null) {
-                    state.setLog('⚠️ ยังไม่มีไฟล์ BIN ให้บันทึก');
-                  } else {
-                    state.setLog('💾 บันทึกไฟล์ ${state.selectedFileName}_TUNED.bin สำเร็จ!');
-                  }
-                },
+                label: 'บันทึก BIN (ยังไม่รองรับ)',
+                onTap: () {},
+                enabled: false,
               ),
               _buildToolButton(
                 icon: Icons.calculate,
@@ -146,9 +139,9 @@ class _RightPanelState extends State<RightPanel> {
                       const Expanded(child: Text('ลูกสูบ Bore (mm):', style: TextStyle(color: Colors.white, fontSize: 10))),
                       SizedBox(
                         width: 70,
-                        child: TextField(
+                        child: TextFormField(
                           style: const TextStyle(color: Colors.white, fontSize: 11),
-                          controller: TextEditingController(text: bore.toString()),
+                          initialValue: bore.toStringAsFixed(1),
                           onChanged: (v) => setState(() => bore = double.tryParse(v) ?? bore),
                           decoration: const InputDecoration(isDense: true, contentPadding: EdgeInsets.all(4)),
                         ),
@@ -161,9 +154,9 @@ class _RightPanelState extends State<RightPanel> {
                       const Expanded(child: Text('ช่วงชัก Stroke (mm):', style: TextStyle(color: Colors.white, fontSize: 10))),
                       SizedBox(
                         width: 70,
-                        child: TextField(
+                        child: TextFormField(
                           style: const TextStyle(color: Colors.white, fontSize: 11),
-                          controller: TextEditingController(text: stroke.toString()),
+                          initialValue: stroke.toStringAsFixed(1),
                           onChanged: (v) => setState(() => stroke = double.tryParse(v) ?? stroke),
                           decoration: const InputDecoration(isDense: true, contentPadding: EdgeInsets.all(4)),
                         ),
@@ -186,7 +179,7 @@ class _RightPanelState extends State<RightPanel> {
     );
   }
 
-  Widget _buildToolButton({required IconData icon, required String label, required VoidCallback onTap}) {
+  Widget _buildToolButton({required IconData icon, required String label, required VoidCallback onTap, bool enabled = true}) {
     return ElevatedButton(
       style: ElevatedButton.styleFrom(
         backgroundColor: const Color(0xFF0a3a6a),
@@ -197,7 +190,7 @@ class _RightPanelState extends State<RightPanel> {
           side: const BorderSide(color: Color(0xFF00aaff)),
         ),
       ),
-      onPressed: onTap,
+      onPressed: enabled ? onTap : null,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [

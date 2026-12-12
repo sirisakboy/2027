@@ -5,7 +5,6 @@
     selectedFileName,
     fileSize,
     ecmId,
-    selectedModel,
     startOffset,
     accessOffset,
     checksumOffset,
@@ -16,7 +15,6 @@
     customEcuModels
   } from '../lib/stores'
   import { analyzeBinData } from '../lib/ecu-analyzer'
-  import { uploadEcuDumpToFirestore } from '../lib/sync-service'
 
   export let onClose: () => void
 
@@ -40,6 +38,10 @@
   })
 
   async function handleSelectRom(item: RomCatalogItem) {
+    if (item.availability === 'blocked') {
+      loadSuccessMsg = `⚠️ ${item.availabilityReason || 'รายการนี้ถูกระงับเพื่อรอยืนยันไฟล์ต้นฉบับ'}`
+      return
+    }
     loadingId = item.id
     loadSuccessMsg = ''
     logMessage.set(`📥 กำลังดึงไฟล์ ${item.name} จากคลังรอม...`)
@@ -56,19 +58,15 @@
       selectedFileName.set(fileName)
       recommendedBinName.set(fileName)
       fileSize.set(`${(bytes.length / 1024).toFixed(0)}KB (${bytes.length} bytes)`)
-      ecmId.set(analysis.matchedModel ? `${analysis.matchedModel.model} (${analysis.matchedModel.pn})` : item.partNumber)
-      selectedModel.set(item.partNumber)
+      ecmId.set(`ROM catalog label: ${item.partNumber}`)
       startOffset.set(analysis.startOffset)
       accessOffset.set(analysis.accessOffset)
       checksumOffset.set(analysis.checksumOffset)
       binChecksum.set(analysis.checksum)
       binChecksumValid.set(analysis.isValidChecksum)
 
-      // Upload dump to central Firestore
-      uploadEcuDumpToFirestore(bytes, fileName, analysis, 'rom_catalog')
-
-      loadSuccessMsg = `✅ โหลดไฟล์ ${item.name} เข้าสู่โปรแกรมพร้อมจูน/แฟลชแล้ว!`
-      logMessage.set(`✅ โหลดสำเร็จ: ${item.name} (${item.partNumber}) | เช็คซัม: ${analysis.checksum} (ซิงค์ขึ้น Firestore แล้ว)`)
+      loadSuccessMsg = `✅ โหลดไฟล์ ${item.name} เพื่อวิเคราะห์ในเครื่องแล้ว (การเขียน ECU ยังไม่รองรับ)`
+      logMessage.set(`✅ โหลดในเครื่องแล้ว: ${item.name} (${item.partNumber}) | checksum: ${analysis.checksum}`)
 
       setTimeout(() => {
         onClose()
@@ -88,7 +86,7 @@
       <span class="catalog-icon">📚</span>
       <div>
         <h3 class="catalog-title">คลังไฟล์รอม (ROM Catalog)</h3>
-        <p class="catalog-sub">เลือกไฟล์ BIN เดิมโรงงาน (Stock) หรือไฟล์โม (Modified) จากคลัง `sirisakboy/file` เข้าโปรแกรมทันที</p>
+            <p class="catalog-sub">ประเภท Stock/Modified เป็นป้ายตามระเบียน ไม่ยืนยัน OEM หรือ compatibility · วิเคราะห์ในเครื่อง · ไม่อัปโหลดไฟล์ขึ้น cloud อัตโนมัติ</p>
       </div>
     </div>
     <button class="close-btn" on:click={onClose} aria-label="ปิด">✕</button>
@@ -121,17 +119,18 @@
           <div class="card-top">
             <div class="item-title-group">
               <span class="type-pill" class:mod-pill={item.type === 'modified'}>
-                {item.type === 'stock' ? 'เดิมโรงงาน' : 'โมดิฟายด์'}
+                {item.type === 'stock' ? 'Stock · ตามระเบียน' : 'Modified · ตามระเบียน'}
               </span>
               <b class="item-name">{item.name}</b>
               <span class="pn-tag">{item.partNumber}</span>
             </div>
             <button
               class="load-btn"
-              disabled={loadingId === item.id}
+              disabled={loadingId === item.id || item.availability === 'blocked'}
+              title={item.availability === 'blocked' ? item.availabilityReason : ''}
               on:click={() => handleSelectRom(item)}
             >
-              {loadingId === item.id ? '⏳ กำลังโหลด...' : '⚡ โหลดเข้าโปรแกรม'}
+              {#if loadingId === item.id}⏳ กำลังโหลด...{:else if item.availability === 'blocked'}🔒 รอยืนยันไฟล์{:else}⚡ โหลดเข้าโปรแกรม{/if}
             </button>
           </div>
 
@@ -139,7 +138,7 @@
 
           <div class="card-footer">
             <div class="meta-tags">
-              <span class="meta-badge">💾 {item.flashSizeKB} KB</span>
+              {#if item.flashSizeKB}<span class="meta-badge">💾 {item.flashSizeKB} KB</span>{/if}
               <span class="meta-badge">⚙️ {item.vendor}</span>
               <span class="meta-badge">🏍️ {item.gearbox === 'geared' ? 'มีเกียร์' : 'ออโต้'}</span>
               {#if item.rpmLimit}
