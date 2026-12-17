@@ -1,0 +1,163 @@
+export interface XdfBinPreset {
+  id: string
+  label: string
+  partNumber: string
+  model: string
+  sizeKB: number
+  xdfPath: string
+  xdfName: string
+  binPath?: string
+  binName?: string
+  note: string
+}
+
+/**
+ * Real XML XDF definitions (verified parseable XDFFORMAT XML) paired with matching
+ * stock Honda BIN files bundled locally in public/xdf and public/bins/stock.
+ */
+export const XDF_BIN_PRESETS: XdfBinPreset[] = [
+  {
+    id: 'k26-b02',
+    label: 'MSX 125 SF · 38770-K26-B02 (64KB)',
+    partNumber: '38770-K26-B02',
+    model: 'Honda MSX 125 SF',
+    sizeKB: 64,
+    xdfPath: '/xdf/38770-K26-B02.xdf',
+    xdfName: '38770-K26-B02.xdf',
+    binPath: '/bins/stock/MSX_SF-38770-K26-B02-Original.bin',
+    binName: 'MSX_SF-38770-K26-B02-Original.bin',
+    note: '14 Tables + 10 Flags (RPM/TPS Breakpoints, Fuel, Ignition, Rev Limiter, STFT, O2)',
+  },
+  {
+    id: 'k26-b13',
+    label: 'MSX 125 SF (2016–2019) · 38770-K26-B13 (64KB)',
+    partNumber: '38770-K26-B13',
+    model: 'Honda MSX 125 SF',
+    sizeKB: 64,
+    xdfPath: '/xdf/38770-K26-B13.xdf',
+    xdfName: '38770-K26-B13.xdf',
+    binPath: '/bins/stock/38770-K26-B13.bin',
+    binName: '38770-K26-B13.bin',
+    note: '7 Tables + 4 Flags (Breakpoints, Fuel, Ignition, Limiter)',
+  },
+  {
+    id: 'k26-c31',
+    label: 'MSX 125 SF · 38770-K26-C31 (64KB)',
+    partNumber: '38770-K26-C31',
+    model: 'Honda MSX 125 SF',
+    sizeKB: 64,
+    xdfPath: '/xdf/38770-K26-C31.xdf',
+    xdfName: '38770-K26-C31.xdf',
+    binPath: '/bins/stock/38770-K26-C31.bin',
+    binName: '38770-K26-C31.bin',
+    note: '14 Tables + 10 Flags (Full Fuel/Ignition/STFT/Flags)',
+  },
+  {
+    id: 'k26-901',
+    label: 'MSX 125 (2013–2015) · 38770-K26-901 (48KB)',
+    partNumber: '38770-K26-901',
+    model: 'Honda MSX 125',
+    sizeKB: 48,
+    xdfPath: '/xdf/38770-K26-901.xdf',
+    xdfName: '38770-K26-901.xdf',
+    binPath: '/bins/stock/MSX_38770-K26-901-Original.bin',
+    binName: 'MSX_38770-K26-901-Original.bin',
+    note: '8 Tables + 4 Flags (MSX 48KB XML)',
+  },
+  {
+    id: 'k26-911',
+    label: 'MSX 125 · 38770-K26-911 (48KB)',
+    partNumber: '38770-K26-911',
+    model: 'Honda MSX 125',
+    sizeKB: 48,
+    xdfPath: '/xdf/38770-K26-911.xdf',
+    xdfName: '38770-K26-911.xdf',
+    binPath: '/bins/stock/38770-K26-911.bin',
+    binName: '38770-K26-911.bin',
+    note: '8 Tables + 4 Flags',
+  },
+  {
+    id: 'kww-643',
+    label: 'Wave 110i · 38770-KWW-643 (48KB)',
+    partNumber: '38770-KWW-643',
+    model: 'Honda Wave 110i',
+    sizeKB: 48,
+    xdfPath: '/xdf/38770-KWW-643-TOM.xdf',
+    xdfName: '38770-KWW-643-TOM.xdf',
+    binPath: '/bins/stock/38770-KWW-643-Original.bin',
+    binName: '38770-KWW-643-Original.bin',
+    note: '7 Tables + 1 Flag (Wave 110i KWW-643)',
+  },
+  {
+    id: 'k76-t62',
+    label: 'Dream Super Cub LED · 38770-K76-T62 (64KB)',
+    partNumber: '38770-K76-T62',
+    model: 'Honda Dream / Super Cub',
+    sizeKB: 64,
+    xdfPath: '/xdf/38770-K76-T62-TOM.xdf',
+    xdfName: '38770-K76-T62-TOM.xdf',
+    binPath: '/bins/stock/38770-K76-T62-Original.bin',
+    binName: '38770-K76-T62-Original.bin',
+    note: '7 Tables + 4 Flags (Super Cub 64KB)',
+  },
+  {
+    id: 'kzv-a61',
+    label: 'Dream 110i · 38770-KZV-A61 (64KB)',
+    partNumber: '38770-KZV-A61',
+    model: 'Honda Dream 110i',
+    sizeKB: 64,
+    xdfPath: '/xdf/38770-KZV-A61-TOM.xdf',
+    xdfName: '38770-KZV-A61-TOM.xdf',
+    binPath: '/bins/stock/KZV-A61-64Bit_Ori.bin',
+    binName: 'KZV-A61-64Bit_Ori.bin',
+    note: '7 Tables (Dream 110i KZV-A61)',
+  },
+  {
+    id: 'k58m-tc1',
+    label: 'Wave 110i LED (Alonza) · 38770-K58M-TC1 (64KB)',
+    partNumber: '38770-K58M-TC1',
+    model: 'Honda Wave 110i LED',
+    sizeKB: 64,
+    xdfPath: '/xdf/xdf-alonza-64K.xdf',
+    xdfName: 'xdf-alonza-64K.xdf',
+    binPath: '/bins/stock/ori_alonza38770-K58M-TC1-TH-.bin',
+    binName: 'ori_alonza38770-K58M-TC1-TH-.bin',
+    note: '7 Tables + 4 Flags (Wave 110i LED 64KB)',
+  },
+  {
+    id: 'k0f-a01',
+    label: 'Monkey 125 / Z125M · 38770-K0F-A01 (96KB)',
+    partNumber: '38770-K0F-A01',
+    model: 'Honda Monkey 125',
+    sizeKB: 96,
+    xdfPath: '/xdf/38770-K0F-A01.xdf',
+    xdfName: '38770-K0F-A01.xdf',
+    binPath: '/bins/stock/38770-K0F-A01.bin',
+    binName: '38770-K0F-A01.bin',
+    note: '9 Tables + 4 Flags (Monkey 125 96KB)',
+  },
+  {
+    id: 'kyk-d12',
+    label: 'CRF110F · 38770-KYK-D12 (64KB)',
+    partNumber: '38770-KYK-D12',
+    model: 'Honda CRF110F',
+    sizeKB: 64,
+    xdfPath: '/xdf/38770-KYK-D12.xdf',
+    xdfName: '38770-KYK-D12.xdf',
+    binPath: '/bins/stock/38770-KYK-D12.bin',
+    binName: '38770-KYK-D12.bin',
+    note: '11 Tables (CRF110F 64KB)',
+  },
+  {
+    id: 'k16-b01',
+    label: 'Scoopy i · 38770-K16-B01 (48KB)',
+    partNumber: '38770-K16-B01',
+    model: 'Honda Scoopy i',
+    sizeKB: 48,
+    xdfPath: '/xdf/38770-K16-B01.xdf',
+    xdfName: '38770-K16-B01.xdf',
+    binPath: '/bins/stock/38700-K16-B01-ออริ.bin',
+    binName: '38700-K16-B01-ออริ.bin',
+    note: '8 Tables + 4 Flags (Scoopy i)',
+  },
+]
